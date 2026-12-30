@@ -1,0 +1,33 @@
+<resources>
+    <string name="appearance">\u754c\u9762\u4e3b\u9898</string>
+    <string name="classic_style">\u7ecf\u5178 \u00b7 \u8ddf\u968f\u7cfb\u7edf</string>
+    <string name="orbit_style">\u5149\u73af \u00b7 AI \u6df1\u8272</string>
+    <string name="orbit_hello">\u4eca\u5929\u60f3\u627e\u4ec0\u4e48\u7167\u7247\uff1f</string>
+    <string name="profile">\u4e2a\u4eba\u83dc\u5355</string>
+    <string name="avatar_change">\u8bbe\u7f6e\u5934\u50cf</string>
+    <string name="orbit_tidy">\u667a\u80fd\u6574\u7406</string>
+    <style name="Orbit" parent="android:style/Theme.Material.NoActionBar">
+        <item name="canvasColor">#090D12</item>
+        <item name="inkColor">#ECF3FA</item>
+        <item name="subtleInk">#96A4B5</item>
+        <item name="accentColor">#A5DAFF</item>
+        <item name="onAccent">#0B1C2B</item>
+        <item name="surfaceColor">#151C25</item>
+        <item name="washColor">#1B232D</item>
+        <item name="tintColor">#192837</item>
+        <item name="aiColor">#96D7FF</item>
+        <item name="android:colorAccent">?attr/accentColor</item>
+        <item name="android:windowBackground">?attr/canvasColor</item>
+        <item name="android:navigationBarColor">?attr/canvasColor</item>
+        <item name="android:statusBarColor">?attr/canvasColor</item>
+        <item name="android:alertDialogTheme">@style/OrbitDialog</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+    <style name="OrbitDialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#A5DAFF</item>
+        <item name="android:windowBackground">@drawable/dialog_surface</item>
+        <item name="android:colorBackground">#151C25</item>
+        <item name="android:textColorPrimary">#ECF3FA</item>
+        <item name="android:textColorSecondary">#96A4B5</item>
+    </style>
+</resources>

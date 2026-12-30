@@ -64,6 +64,11 @@ public class MainActivity extends Screen {
         super.onCreate(state);
         db=new Library(this);
         prefs=getSharedPreferences("options",MODE_PRIVATE);
+        orbit=prefs.getBoolean("orbit",false);
+        if(orbit) {
+            setTheme(R.style.Orbit);
+            page=4;
+        }
         root=box(false);
         columns=prefs.getInt("columns",3);
         applyPalette();
@@ -80,7 +85,7 @@ public class MainActivity extends Screen {
     }
     @Override public void onConfigurationChanged(Configuration config) {
         super.onConfigurationChanged(config);
-        if(dark==isDark(config))return;
+        if(orbit || dark==isDark(config))return;
         applyPalette();
         if(root.getChildAt(0) instanceof TextView wait) {
             wait.setTextColor(accent);
@@ -124,7 +129,7 @@ public class MainActivity extends Screen {
         }
         if(searching) { endSearch(); return; }
         if (selection!=null) { selection=null; match=null; keyword=""; navigate(); }
-        else if (page!=0 || filter!=0 || !keyword.isEmpty()) go(0);
+        else if (page!=(orbit?4:0) || filter!=0 || !keyword.isEmpty()) go(orbit?4:0);
         else moveTaskToBack(true);
     }
     void go(int p) {
@@ -152,9 +157,10 @@ public class MainActivity extends Screen {
         LinearLayout brand=box(true);
         brand.setPadding(dp(26),dp(12),dp(12),0);
         add(brand,text(s(app_name),18,ink,true),0,WRAP,1);
+        add(brand,button(R.drawable.ic_orbit,appearance,accent,this::chooseTheme),44,44,0);
         panel.addView(brand);
         add(panel,new Space(this),1,0,1);
-        add(panel,art(),BOTH,154,0);
+        add(panel,orbit?new OrbitView(this):art(),BOTH,154,0);
         add(panel,new Space(this),1,0,.45f);
         add(panel,text(s(welcome),27,ink,true),WRAP,WRAP,0);
         TextView copy=text(s(intro),15,muted,false);
@@ -332,13 +338,13 @@ public class MainActivity extends Screen {
         if(selection!=null) add(top,button(R.drawable.ic_back,back,ink,this::back),44,48,0);
         LinearLayout heading=box(false);
         add(top,heading,0,WRAP,1);
-        TextView h=text(selection!=null?selection:s(new int[]{app_name,albums,tidy,moments,assistant_name}[page]),selection==null?30:21,ink,true);
+        TextView h=text(selection!=null?selection:s(new int[]{orbit?gallery:app_name,albums,orbit?orbit_tidy:tidy,moments,assistant_name}[page]),selection==null?orbit?25:30:21,ink,true);
         h.setSingleLine(); h.setEllipsize(TextUtils.TruncateAt.END);
         h.setLetterSpacing(-.03f);
         heading.addView(h);
         if(page==0 && selection==null) {
             if(partial) heading.addView(text(s(R.string.partial),12,muted,false));
-            add(top,button(R.drawable.ic_albums,albums,ink,()->go(1)),44,44,0);
+            if(!orbit)add(top,button(R.drawable.ic_albums,albums,ink,()->go(1)),44,44,0);
         }
         if (s(hidden).equals(selection) && items.stream().anyMatch(i->i.hidden)) {
             top.addView(action(s(unfold),false,()->new AlertDialog.Builder(this)
@@ -365,6 +371,21 @@ public class MainActivity extends Screen {
         dots.setContentDescription(s(more));
         click(dots,()->menu(dots));
         add(top,dots,44,44,0);
+        if(orbit && page==4 && selection==null) {
+            top.removeAllViews();
+            top.setPadding(dp(21),dp(8),dp(16),dp(4));
+            add(top,icon(R.drawable.ic_orbit,ice,26),26,28,0);
+            gap(top,8);
+            TextView brand=text(s(app_name),21,ink,false);
+            brand.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+            add(top,brand,0,WRAP,1);
+            FrameLayout avatar=new FrameLayout(this);
+            shape(avatar,tint,22);
+            avatar.setContentDescription(s(profile));
+            avatar.addView(icon(R.drawable.ic_user,accent,22));
+            click(avatar,()->menu(avatar));
+            add(top,avatar,36,36,0);
+        }
         if(searching) searchBar(top);
         body=box(false);
         add(root,body,BOTH,0,1);
@@ -381,15 +402,15 @@ public class MainActivity extends Screen {
         showProgress(remote?remoteProgress:progress);
         if(page==0 && selection==null) {
             home=new Timeline(this,galleryState);
-            return;
+            if(!orbit)return;
         }
         View rule=new View(this);
         rule.setBackgroundColor((ink&0xffffff)|0x18000000);
-        root.addView(rule,new LinearLayout.LayoutParams(BOTH,1));
+        if(!orbit)root.addView(rule,new LinearLayout.LayoutParams(BOTH,1));
         LinearLayout nav=box(true);
         nav.setBackgroundColor(canvasColor);
-        add(root,nav,BOTH,68,0);
-        for(int pos:new int[]{0,1,3,4,2}) {
+        add(root,nav,BOTH,orbit?62:68,0);
+        for(int pos:orbit?new int[]{0,1,4,3,2}:new int[]{0,1,3,4,2}) {
             final int which=pos;
             boolean on=page==pos;
             LinearLayout entry=box(false);
@@ -408,14 +429,25 @@ public class MainActivity extends Screen {
                 go(which);
             });
         }
+        if(home!=null)return;
         if(selection!=null) gallery();
         else if(page==1) albums();
         else if(page==3) new Moments(this).show();
         else if(page==4) {assistant.refresh();assistant.show();}
         else organize();
     }
+    private void chooseTheme() {
+        new AlertDialog.Builder(this).setTitle(appearance)
+            .setSingleChoiceItems(new String[]{s(classic_style),s(orbit_style)},orbit?1:0,(dialog,position)->{
+                dialog.dismiss();
+                if(orbit==(position==1))return;
+                prefs.edit().putBoolean("orbit",position==1).apply();
+                recreate();
+            }).show();
+    }
     private void menu(View anchor) {
         PopupMenu pop=new PopupMenu(this,anchor);
+        pop.getMenu().add(0,appearance,0,appearance);
         if(home!=null) {
             pop.getMenu().add(0,density,0,density);
             pop.getMenu().add(0,moments,0,moments);
@@ -426,6 +458,7 @@ public class MainActivity extends Screen {
             pop.getMenu().add(0,res,0,res);
         pop.setOnMenuItemClickListener(m->{
             int id=m.getItemId();
+            if(id==appearance)chooseTheme();
             if(id==density && home!=null)home.resize(columns==3?4:3,0);
             if(id==moments)go(3);
             if(id==assistant_name)go(4);

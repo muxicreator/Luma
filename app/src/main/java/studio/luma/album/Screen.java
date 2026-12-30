@@ -14,7 +14,7 @@ import android.widget.*;
 abstract class Screen extends Activity {
     static final int WHITE=Color.WHITE, BOTH=-1, WRAP=-2;
     static final PathInterpolator EASE=new PathInterpolator(.2f,0,.1f,1);
-    boolean dark;
+    boolean dark,orbit;
     int canvasColor,ink,muted,accent,onAccent,surface,wash,tint,ice;
 
     static boolean isDark(Configuration config) {
@@ -22,7 +22,7 @@ abstract class Screen extends Activity {
     }
 
     void applyPalette() {
-        dark=isDark(getResources().getConfiguration());
+        dark=orbit || isDark(getResources().getConfiguration());
         getTheme().rebase();
         TypedArray t=obtainStyledAttributes(R.styleable.Palette);
         canvasColor=t.getColor(R.styleable.Palette_canvasColor,WHITE);
@@ -123,6 +123,8 @@ abstract class Screen extends Activity {
     }
 
     ImageView icon(int drawable,int color,int edge) {
+        if(orbit && (drawable==R.drawable.ic_spark || drawable==R.drawable.ic_chat))drawable=R.drawable.ic_orbit;
+        if(orbit && drawable==R.drawable.ic_organize)drawable=R.drawable.ic_layers;
         ImageView v=new ImageView(this);
         android.graphics.drawable.Drawable d=getDrawable(drawable).mutate();
         d.setTint(color);
