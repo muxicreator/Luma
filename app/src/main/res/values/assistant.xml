@@ -25,7 +25,7 @@
     <string name="undo">撤销上一步</string>
     <string name="reverted">已撤销上一步</string>
     <string name="void_undo">没有可撤销的修改</string>
-    <string name="commit_confirm">%1$s，共 %2$d 项。仅更改Lumina中的记录。</string>
+    <string name="commit_confirm">%1$s，共 %2$d 项。仅更改 Lumina 中的记录。</string>
     <string name="apply">确认</string>
     <string name="tag_action">添加标签「%1$s」</string>
     <string name="query_title">助手找到的内容</string>

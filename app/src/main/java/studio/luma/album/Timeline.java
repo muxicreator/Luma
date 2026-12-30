@@ -150,7 +150,7 @@ final class Timeline extends BaseAdapter {
         });
         pinch=new Pinch(stage) {
             @Override void scale(float total,float step,float x,float y) {
-                if(total>1.17f && a.columns==4 && !zoomed || total<.85f && a.columns==3 && !zoomed) {
+                if(!zoomed && (total>1.17f && a.columns==4 || total<.85f && a.columns==3)) {
                     resize(a.columns==4?3:4,(int)y);
                     zoomed=true;
                 }
@@ -352,7 +352,12 @@ final class Timeline extends BaseAdapter {
         meta.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0,0x86000000}));
         String place=a.curator.places.get(item.key);
         String time=item.day.substring(11);
-        meta.addView(a.text(place==null?time:place+"  ·  "+time,16,WHITE,true));
+        if(rows.size()>1 && !date.format(Curator.date(item)).equals(rows.get(1).title))
+            time=date.format(Curator.date(item))+"  "+time;
+        TextView caption=a.text(place==null?time:place+"  ·  "+time,16,WHITE,true);
+        caption.setSingleLine();
+        caption.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        meta.addView(caption);
         hero.addView(meta,new FrameLayout.LayoutParams(BOTH,a.dp(72),Gravity.BOTTOM));
         a.click(hero,()->a.detail(item,pic));
         return hero;
@@ -373,8 +378,14 @@ final class Timeline extends BaseAdapter {
                 a.click(group,()->options(GROUPS,a.grouping,grouping,n->a.grouping=n));
                 line.addView(group);
             }
-            a.add(line,a.button(R.drawable.ic_sliders,type_filter,a.filter==0?a.muted:a.ink,
-                ()->options(FILTERS,a.filter,type_filter,n->a.filter=n)),44,44,0);
+            Runnable select=()->options(FILTERS,a.filter,type_filter,n->a.filter=n);
+            if(a.filter==0)a.add(line,a.button(R.drawable.ic_sliders,type_filter,a.muted,select),44,44,0);
+            else {
+                TextView filter=a.text(a.s(FILTERS[a.filter]),14,a.ink,true);
+                a.pad(filter,8,0);
+                a.click(filter,select);
+                a.add(line,filter,WRAP,44,0);
+            }
         }
         return line;
     }

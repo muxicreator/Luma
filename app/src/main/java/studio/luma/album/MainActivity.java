@@ -95,13 +95,17 @@ public class MainActivity extends Screen {
     @Override public void onBackPressed() { back(); }
     private void back() {
         if(home!=null && home.clearSearch())return;
+        if(home!=null && (grouping!=0 || filter!=0)) {
+            grouping=filter=0;
+            home.refresh(true);
+            return;
+        }
         if(searching) { endSearch(); return; }
         if (selection!=null) { selection=null; match=null; keyword=""; navigate(); }
         else if (page!=0 || filter!=0 || !keyword.isEmpty()) go(0);
         else moveTaskToBack(true);
     }
     void go(int p) {
-        if(filter!=0) galleryState=null;
         page=p; selection=null; match=null; filter=0; keyword=""; searching=false; navigate();
     }
     private boolean allowed(String p) { return checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED; }
@@ -384,7 +388,7 @@ public class MainActivity extends Screen {
                 go(which);
             });
         }
-        if(page==0 || selection!=null) gallery();
+        if(selection!=null) gallery();
         else if(page==1) albums();
         else if(page==3) new Moments(this).show();
         else if(page==4) {assistant.refresh();assistant.show();}
@@ -497,9 +501,7 @@ public class MainActivity extends Screen {
             shown.clear();
             String[] words=keyword.toLowerCase(Locale.ROOT).trim().split("\\s+");
             for(Item i:items) {
-                if(match!=null) { if(!match.test(i)) continue; }
-                else if (i.hidden || (filter==1 && i.video) || (filter==2 && !i.video) ||
-                    (filter==3 && !i.screenshot) || (filter==4 && !i.favorite)) continue;
+                if(!match.test(i))continue;
                 if (!keyword.trim().isEmpty()) {
                     String data=i.corpus()+" "+curator.search(i).toLowerCase(Locale.ROOT)+" "+s(i.video?movies:photo)+(i.screenshot?s(screens):"");
                     boolean keep=true;
@@ -807,7 +809,7 @@ public class MainActivity extends Screen {
         List<Item> related=new ArrayList<>();
         for(Item candidate:items) {
             if(candidate==item || candidate.hidden)continue;
-            if(place!=null && place.equals(curator.places.get(candidate.key)) ||
+            if(place!=null?place.equals(curator.places.get(candidate.key)):
                 candidate.analysis!=null && item.analysis!=null && candidate.analysis.alike(item.analysis))
                 related.add(candidate);
         }
