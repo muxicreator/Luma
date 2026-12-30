@@ -38,6 +38,7 @@ final class Moments {
             }
         }
         ListView list=new ListView(a);
+        list.setId(android.R.id.list);
         a.pad(list,mode==0?0:12,2); list.setDivider(null); list.setDividerHeight(a.dp(mode==0?3:8));
         list.setVerticalScrollBarEnabled(false);
         if(groups.isEmpty() || mode==1 || mode==3) {

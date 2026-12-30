@@ -1,0 +1,28 @@
+<resources>
+    <style name="Theme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="canvasColor">#101113</item>
+        <item name="inkColor">#F6F6F7</item>
+        <item name="subtleInk">#AEAEB2</item>
+        <item name="accentColor">#F7F7F8</item>
+        <item name="onAccent">#161719</item>
+        <item name="surfaceColor">#1D1E20</item>
+        <item name="washColor">#27282C</item>
+        <item name="tintColor">#28292C</item>
+        <item name="aiColor">#92D4FF</item>
+        <item name="android:colorAccent">?attr/accentColor</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowBackground">?attr/canvasColor</item>
+        <item name="android:navigationBarColor">?attr/canvasColor</item>
+        <item name="android:statusBarColor">?attr/canvasColor</item>
+        <item name="android:alertDialogTheme">@style/GalleryDialog</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+    <style name="GalleryDialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#F7F7F8</item>
+        <item name="android:windowBackground">@drawable/dialog_surface</item>
+        <item name="android:colorBackground">#1D1E20</item>
+        <item name="android:textColorPrimary">#F6F6F7</item>
+        <item name="android:textColorSecondary">#AEAEB2</item>
+    </style>
+</resources>

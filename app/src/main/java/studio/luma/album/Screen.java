@@ -1,7 +1,7 @@
 package studio.luma.album;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import android.content.res.Configuration;
 import android.content.res.ColorStateList;
 import android.content.res.TypedArray;
 import android.graphics.drawable.RippleDrawable;
@@ -13,14 +13,17 @@ import android.widget.*;
 
 abstract class Screen extends Activity {
     static final int WHITE=Color.WHITE, BOTH=-1, WRAP=-2;
-    static final int[] STYLES={R.style.Theme,R.style.Silver,R.style.Noir};
-    static final int[] NAMES={R.string.pure,R.string.silver,R.string.noir};
     static final PathInterpolator EASE=new PathInterpolator(.2f,0,.1f,1);
-    int palette,canvasColor,ink,muted,accent,onAccent,surface,wash,tint,ice;
+    boolean dark;
+    int canvasColor,ink,muted,accent,onAccent,surface,wash,tint,ice;
 
-    void applyPalette(int index) {
-        palette=index;
-        setTheme(STYLES[index]);
+    static boolean isDark(Configuration config) {
+        return (config.uiMode & Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    void applyPalette() {
+        dark=isDark(getResources().getConfiguration());
+        getTheme().rebase();
         TypedArray t=obtainStyledAttributes(R.styleable.Palette);
         canvasColor=t.getColor(R.styleable.Palette_canvasColor,WHITE);
         ink=t.getColor(R.styleable.Palette_inkColor,Color.BLACK);
@@ -38,34 +41,7 @@ abstract class Screen extends Activity {
         window.setStatusBarColor(canvasColor);
         int flags=View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR|View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
         View decor=window.getDecorView();
-        decor.setSystemUiVisibility(index==2?decor.getSystemUiVisibility()&~flags:decor.getSystemUiVisibility()|flags);
-    }
-
-    void choosePalette(java.util.function.IntConsumer select) {
-        LinearLayout panel=box(false);
-        pad(panel,16,16);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(R.string.appearance).setView(panel).create();
-        for(int j=0;j<STYLES.length;j++) {
-            int index=j;
-            LinearLayout row=box(true);
-            shape(row,index==palette?tint:Color.TRANSPARENT,16);
-            pad(row,16,12);
-            TypedArray colors=obtainStyledAttributes(STYLES[j],R.styleable.Palette);
-            for(int attr:new int[]{R.styleable.Palette_inkColor,R.styleable.Palette_canvasColor,R.styleable.Palette_washColor}) {
-                View sample=new View(this);
-                shape(sample,colors.getColor(attr,ink),12);
-                add(row,sample,20,20,0);
-                gap(row,3);
-            }
-            colors.recycle();
-            gap(row,12);
-            add(row,text(s(NAMES[j]),16,ink,index==palette),0,WRAP,1);
-            if(index==palette) row.addView(text("\u2713",20,accent,true));
-            row.setSelected(index==palette);
-            click(row,()->{dialog.dismiss();if(index!=palette)select.accept(index);});
-            panel.addView(row);
-        }
-        dialog.show();
+        decor.setSystemUiVisibility(dark?decor.getSystemUiVisibility()&~flags:decor.getSystemUiVisibility()|flags);
     }
 
     void click(View v,Runnable run) {
@@ -129,6 +105,7 @@ abstract class Screen extends Activity {
     }
     LinearLayout scroll(LinearLayout parent) {
         ScrollView scroll = new ScrollView(this);
+        scroll.setId(android.R.id.list);
         scroll.setVerticalScrollBarEnabled(false);
         add(parent,scroll,BOTH,0,1);
         LinearLayout body = box(false);

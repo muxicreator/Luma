@@ -39,6 +39,7 @@ final class Assistant {
     }
     void show(){
         scroll=new ScrollView(a);
+        scroll.setId(android.R.id.list);
         scroll.setVerticalScrollBarEnabled(false);
         a.add(a.body,scroll,BOTH,0,1);
         stream=a.box(false); a.pad(stream,16,8); scroll.addView(stream);
@@ -101,6 +102,7 @@ final class Assistant {
         a.body.addView(tray);
         LinearLayout bar=a.box(true);a.pad(bar,14,10);
         input=new EditText(a);
+        input.setId(android.R.id.edit);
         input.setSingleLine();input.setHint(ask_hint);input.setHintTextColor(a.muted);
         input.setTextColor(a.ink);input.setTextSize(15);a.shape(input,a.wash,24);a.pad(input,16,8);
         input.setImeOptions(EditorInfo.IME_ACTION_SEND);

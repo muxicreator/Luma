@@ -93,11 +93,12 @@ final class Timeline extends BaseAdapter {
         GradientDrawable glass=new GradientDrawable();
         glass.setCornerRadius(a.dp(30));
         glass.setColor((a.surface&0xffffff)|(Build.VERSION.SDK_INT>=31?0xc5000000:0xed000000));
-        glass.setStroke(Math.max(1,a.dp(1)),a.palette==2?0x44ffffff:0xb0ffffff);
+        glass.setStroke(Math.max(1,a.dp(1)),a.dark?0x44ffffff:0xb0ffffff);
         bar.setBackground(glass);
         dock.addView(bar,new FrameLayout.LayoutParams(BOTH,BOTH));
         a.add(bar,a.button(R.drawable.ic_spark,assistant_name,a.ice,()->a.go(4)),44,44,0);
         input=new EditText(a);
+        input.setId(android.R.id.edit);
         input.setBackground(null);
         input.setPadding(0,0,0,0);
         input.setSingleLine();
@@ -128,6 +129,7 @@ final class Timeline extends BaseAdapter {
             public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
             public void afterTextChanged(Editable s) {}
             public void onTextChanged(CharSequence text,int start,int before,int count) {
+                if(a.prompt.contentEquals(text))return;
                 a.prompt=text.toString();
                 updateEnd(end);
                 input.removeCallbacks(search);
@@ -338,7 +340,7 @@ final class Timeline extends BaseAdapter {
 
     private View hero(Item item,int width) {
         FrameLayout hero=new FrameLayout(a);
-        int height=Math.min(a.dp(310),Math.max(a.dp(180),Math.round(width*(a.palette==2?.76f:.59f))));
+        int height=Math.min(a.dp(310),Math.max(a.dp(180),Math.round(width*(a.dark?.76f:.59f))));
         hero.setLayoutParams(new AbsListView.LayoutParams(BOTH,height));
         ImageView pic=new ImageView(a);
         pic.setScaleType(ImageView.ScaleType.CENTER_CROP);

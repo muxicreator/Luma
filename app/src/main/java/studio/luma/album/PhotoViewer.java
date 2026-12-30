@@ -18,6 +18,7 @@ final class PhotoViewer extends Dialog {
     private final FrameLayout stage,controls;
     private final ImageView favorite;
     private View sheet,shade;
+    private boolean showingSuggestions;
     private boolean closing,changed,visible=true;
     private ValueAnimator transition;
 
@@ -144,9 +145,14 @@ final class PhotoViewer extends Dialog {
         transition.start();
     }
 
+    void refreshPalette() {
+        if(sheet!=null)drawer(showingSuggestions);
+    }
     void showInfo() {drawer(false);}
     private void drawer(boolean suggestions) {
-        if(sheet!=null) {stage.removeView(sheet);stage.removeView(shade);}
+        boolean opening=sheet==null;
+        showingSuggestions=suggestions;
+        if(!opening) {stage.removeView(sheet);stage.removeView(shade);}
         shade=new View(a);
         shade.setBackgroundColor(0x5a000000);
         shade.setOnClickListener(v->hideInfo());
@@ -190,6 +196,7 @@ final class PhotoViewer extends Dialog {
         FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(BOTH,WRAP,Gravity.BOTTOM);
         lp.bottomMargin=-a.dp(24);
         stage.addView(sheet,lp);
+        if(!opening)return;
         panel.setTranslationY(stage.getHeight()*.45f);
         panel.animate().translationY(0).setDuration(260).setInterpolator(EASE).start();
     }

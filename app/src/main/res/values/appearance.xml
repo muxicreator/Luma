@@ -1,8 +1,4 @@
 <resources>
-    <string name="appearance">\u5916\u89c2</string>
-    <string name="pure">\u7eaf\u767d · \u4e09\u5217</string>
-    <string name="silver">\u6d45\u7070 · \u56db\u5217</string>
-    <string name="noir">\u70ad\u9ed1 · \u4e09\u5217</string>
     <string name="clear_search">\u6e05\u7a7a\u641c\u7d22</string>
     <string name="find">\u641c\u7d22</string>
     <string name="timeline">\u65f6\u95f4</string>

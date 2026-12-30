@@ -3,6 +3,7 @@ package studio.luma.album;
 import android.app.*;
 import android.content.*;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.*;
 import android.net.Uri;
 import android.os.*;
@@ -10,6 +11,7 @@ import android.provider.Settings;
 import android.text.*;
 import android.text.format.Formatter;
 import android.util.LruCache;
+import android.util.SparseArray;
 import android.view.*;
 import android.widget.*;
 import com.google.mlkit.vision.label.ImageLabeler;
@@ -63,7 +65,8 @@ public class MainActivity extends Screen {
         db=new Library(this);
         prefs=getSharedPreferences("options",MODE_PRIVATE);
         root=box(false);
-        applyPalette(prefs.getInt("palette",0));
+        columns=prefs.getInt("columns",3);
+        applyPalette();
         setContentView(root);
         if (Build.VERSION.SDK_INT>=30) {
             getWindow().setDecorFitsSystemWindows(false);
@@ -74,6 +77,25 @@ public class MainActivity extends Screen {
             });
         }
         if (Build.VERSION.SDK_INT>=33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,this::back);
+    }
+    @Override public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        if(dark==isDark(config))return;
+        applyPalette();
+        if(root.getChildAt(0) instanceof TextView wait) {
+            wait.setTextColor(accent);
+        } else if(!ready) {
+            welcome();
+        } else {
+            SparseArray<Parcelable> state=new SparseArray<>();
+            root.saveHierarchyState(state);
+            boolean editing=root.findFocus() instanceof EditText;
+            layoutPage();
+            root.restoreHierarchyState(state);
+            EditText input=root.findViewById(android.R.id.edit);
+            if(editing && input!=null)input.requestFocus();
+            if(preview!=null)preview.refreshPalette();
+        }
     }
     @Override protected void onResume() {
         super.onResume();
@@ -130,7 +152,6 @@ public class MainActivity extends Screen {
         LinearLayout brand=box(true);
         brand.setPadding(dp(26),dp(12),dp(12),0);
         add(brand,text(s(app_name),18,ink,true),0,WRAP,1);
-        add(brand,button(R.drawable.ic_sliders,appearance,muted,this::appearance),48,48,0);
         panel.addView(brand);
         add(panel,new Space(this),1,0,1);
         add(panel,art(),BOTH,154,0);
@@ -359,7 +380,6 @@ public class MainActivity extends Screen {
         add(root,status,BOTH,WRAP,0);
         showProgress(remote?remoteProgress:progress);
         if(page==0 && selection==null) {
-            if(columns==0)columns=prefs.getInt("columns",palette==1?4:3);
             home=new Timeline(this,galleryState);
             return;
         }
@@ -394,15 +414,6 @@ public class MainActivity extends Screen {
         else if(page==4) {assistant.refresh();assistant.show();}
         else organize();
     }
-    private void appearance() {
-        choosePalette(index->{
-            columns=index==1?4:3;
-            prefs.edit().putInt("palette",index).putInt("columns",columns).apply();
-            applyPalette(index);
-            if(ready) { layoutPage(); arrive(body); }
-            else welcome();
-        });
-    }
     private void menu(View anchor) {
         PopupMenu pop=new PopupMenu(this,anchor);
         if(home!=null) {
@@ -411,7 +422,7 @@ public class MainActivity extends Screen {
             pop.getMenu().add(0,assistant_name,0,assistant_name);
             pop.getMenu().add(0,tidy,0,tidy);
         }
-        for(int res:new int[]{appearance,refresh,access,settings,configure})
+        for(int res:new int[]{refresh,access,settings,configure})
             pop.getMenu().add(0,res,0,res);
         pop.setOnMenuItemClickListener(m->{
             int id=m.getItemId();
@@ -419,7 +430,6 @@ public class MainActivity extends Screen {
             if(id==moments)go(3);
             if(id==assistant_name)go(4);
             if(id==tidy)go(2);
-            if(id==appearance) appearance();
             if(id==refresh) { paused=false; load(); }
             if(id==access) permission();
             if(id==settings) settings();
@@ -455,6 +465,7 @@ public class MainActivity extends Screen {
         shape(bar,wash,22);
         bar.setPadding(dp(16),0,0,0);
         query=new EditText(this);
+        query.setId(android.R.id.edit);
         query.setText(keyword); query.setSingleLine(true); query.setHint(search);
         query.setBackground(null); query.setTextColor(ink); query.setHintTextColor(muted);
         query.setTextSize(15); query.setPadding(0,0,0,0);
@@ -483,6 +494,7 @@ public class MainActivity extends Screen {
         hint.setGravity(Gravity.CENTER); pad(hint,10,40);
         body.addView(hint);
         photoGrid=new GridView(this);
+        photoGrid.setId(android.R.id.list);
         photoGrid.setNumColumns(GridView.AUTO_FIT);
         photoGrid.setColumnWidth(dp(94));
         photoGrid.setVerticalSpacing(dp(2)); photoGrid.setHorizontalSpacing(dp(2));
@@ -602,6 +614,7 @@ public class MainActivity extends Screen {
             TextView h=text(s(items.isEmpty()?empty:empty_topics),15,muted,false); pad(h,20,24); body.addView(h); return;
         }
         GridView grid=new GridView(this);
+        grid.setId(android.R.id.list);
         grid.setNumColumns(GridView.AUTO_FIT);
         grid.setColumnWidth(dp(136));
         grid.setHorizontalSpacing(dp(8)); grid.setVerticalSpacing(dp(8));
