@@ -22,25 +22,28 @@ import static studio.luma.album.R.string.*;
 
 public class MainActivity extends Screen {
     private final ExecutorService jobs=Executors.newSingleThreadExecutor();
-    private final ExecutorService images=Executors.newFixedThreadPool(3);
+    final ExecutorService images=Executors.newFixedThreadPool(3);
     private final ExecutorService requests=Executors.newSingleThreadExecutor();
-    private final LruCache<String,Bitmap> cache=new LruCache<>(24*1024*1024) {
+    final LruCache<String,Bitmap> cache=new LruCache<>(24*1024*1024) {
         protected int sizeOf(String k,Bitmap b) { return b.getAllocationByteCount(); }
     };
-    private Library db;
-    private SharedPreferences prefs;
-    private LinearLayout root,body;
+    Library db;
+    SharedPreferences prefs;
+    LinearLayout root,body;
+    Curator curator;
+    Playback playback;
+    int momentTab;
     private TextView status;
     private List<Item> items=new ArrayList<>();
     private int page,filter,tab;
     private volatile int generation;
     private volatile boolean paused,stop,active;
-    private boolean indexing,retryIndex,remote,partial,ready,checking,badHash;
+    boolean indexing,retryIndex,remote,partial,ready,checking,badHash;
     private String remoteProgress="",keyword="",progress="";
     private String selection;
     private Predicate<Item> match;
     private Gallery adapter;
-    private AlertDialog preview;
+    AlertDialog preview;
     private Vision vision;
 
     @Override public void onCreate(Bundle state) {
@@ -65,6 +68,7 @@ public class MainActivity extends Screen {
         load();
     }
     @Override protected void onStop() {
+        if(playback!=null) playback.dialog.dismiss();
         active=false;
         stop=true;
         generation++;
@@ -81,7 +85,7 @@ public class MainActivity extends Screen {
         else if (page!=0 || filter!=0 || !keyword.isEmpty()) go(0);
         else moveTaskToBack(true);
     }
-    private void go(int p) {
+    void go(int p) {
         page=p; selection=null; match=null; filter=0; keyword=""; render();
     }
     private boolean allowed(String p) { return checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED; }
@@ -216,7 +220,7 @@ public class MainActivity extends Screen {
                 for(Item i:list) {
                     if(ticket!=generation || paused) break;
                     if(i.analysis!=null) continue;
-                    if(processed%5==0 || cache.isEmpty()) update(ticket,s(analyzing,processed,list.size()),false);
+                    if(processed%5==0) update(ticket,s(analyzing,processed,list.size()),false);
                     try {
                         String existing=cache.get(i.hash);
                         Analysis result=existing==null?engine.inspect(i):Analysis.decode(existing);
@@ -238,13 +242,23 @@ public class MainActivity extends Screen {
             progress=message; indexing=!finish; retryIndex=finish && items.stream().anyMatch(i->i.labels==null || i.analysis==null);
             if(!remote) status.setText(message);
             if(finish && !remote) {
-                if(page==1 && selection==null) render();
-                else if(adapter!=null) adapter.refresh();
+                if((page==1 || page==3) && selection==null) render();
+                else {
+                    curator=new Curator(this,prefs,items);
+                    if(adapter!=null)adapter.refresh();
+                }
             }
         });
     }
-    private void render() {
+    void play(String title,List<Item> items) {
+        if(items.isEmpty())return;
+        if(playback!=null)playback.dialog.dismiss();
+        playback=new Playback(this,title,items);
+        playback.show(0);
+    }
+    void render() {
         if(!ready) return;
+        curator=new Curator(this,prefs,items);
         root.removeAllViews(); adapter=null;
         LinearLayout top=box(true);
         pad(top,20,8); root.addView(top);
@@ -255,7 +269,7 @@ public class MainActivity extends Screen {
         }
         LinearLayout heading=box(false);
         add(top,heading,0,WRAP,1);
-        TextView h=text(selection!=null?selection:s(new int[]{title,albums,tidy}[page]),selection==null?28:23,INK,true);
+        TextView h=text(selection!=null?selection:s(new int[]{title,albums,tidy,moments}[page]),selection==null?28:23,INK,true);
         h.setSingleLine(); h.setEllipsize(TextUtils.TruncateAt.END);
         heading.addView(h);
         if (page==0 && selection==null) {
@@ -273,6 +287,12 @@ public class MainActivity extends Screen {
                     go(2);
                 }).show()));
             gap(top,8);
+        }
+        if(selection!=null && page==3) {
+            top.addView(action("▶ "+s(watch),false,()->{
+                List<Item> selected=curator.highlights(adapter.shown,16);
+                if(!selected.isEmpty())play(selection,selected);
+            }));gap(top,6);
         }
         View dots=symbol(4,INK);
         shape(dots,LIGHT,22);
@@ -292,20 +312,21 @@ public class MainActivity extends Screen {
         LinearLayout nav=box(true);
         nav.setBackgroundColor(WHITE);
         add(root,nav,BOTH,68,0);
-        for(int pos=0;pos<3;pos++) {
+        for(int pos:new int[]{0,1,3,2}) {
             final int which=pos;
             boolean on=page==pos;
             LinearLayout entry=box(false);
             entry.setGravity(Gravity.CENTER);
-            View icon=symbol(pos,on?GREEN:MUTED);
+            View icon=symbol(pos==3?5:pos,on?GREEN:MUTED);
             if(on) shape(icon,MINT,18);
             add(entry,icon,62,33,0);
-            add(entry,text(s(new int[]{gallery,albums,tidy}[pos]),12,on?GREEN:MUTED,on),WRAP,WRAP,0);
+            add(entry,text(s(new int[]{gallery,albums,tidy,moments}[pos]),12,on?GREEN:MUTED,on),WRAP,WRAP,0);
             add(nav,entry,0,BOTH,1);
             entry.setOnClickListener(v->go(which));
         }
         if(page==0 || selection!=null) gallery();
         else if(page==1) albums();
+        else if(page==3) new Moments(this).show();
         else organize();
     }
     private void menu(View anchor) {
@@ -323,7 +344,7 @@ public class MainActivity extends Screen {
         pop.show();
     }
 
-    private void chips(int[] ids,int current,java.util.function.IntConsumer choose) {
+    void chips(int[] ids,int current,java.util.function.IntConsumer choose) {
         HorizontalScrollView sc=new HorizontalScrollView(this);
         sc.setHorizontalScrollBarEnabled(false);
         LinearLayout row=box(true);
@@ -338,7 +359,7 @@ public class MainActivity extends Screen {
             if (current==ix && ix>=3) sc.post(()->sc.fullScroll(View.FOCUS_RIGHT));
         }
     }
-    private void select(String name,Predicate<Item> p) {
+    void select(String name,Predicate<Item> p) {
         selection=name; match=p; keyword=""; render();
     }
     private void gallery() {
@@ -388,7 +409,7 @@ public class MainActivity extends Screen {
                 else if (i.hidden || (filter==1 && i.video) || (filter==2 && !i.video) ||
                     (filter==3 && !i.screenshot) || (filter==4 && !i.favorite)) continue;
                 if (!keyword.trim().isEmpty()) {
-                    String data=i.corpus()+" "+s(i.video?movies:photo)+(i.screenshot?s(screens):"");
+                    String data=i.corpus()+" "+curator.search(i).toLowerCase(Locale.ROOT)+" "+s(i.video?movies:photo)+(i.screenshot?s(screens):"");
                     boolean keep=true;
                     for(String word:words) if(!data.contains(word)) keep=false;
                     if(!keep) continue;
@@ -421,7 +442,7 @@ public class MainActivity extends Screen {
             tile.setContentDescription(item.name);
             thumb(tile,item,384);
             TextView badge=(TextView)cell.getChildAt(1);
-            String label=(item.favorite?"★ ":"")+(item.video?"▶ "+item.time():"");
+            String label=(curator.isPick(item)?s(best)+" ":"")+(item.favorite?"★ ":"")+(item.video?"▶ "+item.time():"");
             if(s(big).equals(selection)) label=size(item.bytes);
             badge.setText(label);
             badge.setVisibility(label.isEmpty()?View.GONE:View.VISIBLE);
@@ -429,7 +450,7 @@ public class MainActivity extends Screen {
         }
     }
     private String size(long bytes) {return Formatter.formatShortFileSize(this,bytes);}
-    private void thumb(ImageView v,Item i,int edge) {
+    void thumb(ImageView v,Item i,int edge) {
         String id=i.key+"@"+edge;
         v.setTag(id);
         Bitmap bitmap=cache.get(id);
@@ -615,7 +636,7 @@ public class MainActivity extends Screen {
             startActivity(view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
         } catch(Exception e) { toast(s(unavailable)); }
     }
-    private void detail(Item i) {
+    void detail(Item i) {
         LinearLayout panel=box(false);
         ScrollView scroll=new ScrollView(this); scroll.addView(panel);
         pad(panel,16,16);
@@ -629,6 +650,7 @@ public class MainActivity extends Screen {
         gap(panel,10);
         panel.addView(text(i.labels==null?s(pending):i.labels.isEmpty()?s(unknown):i.labels,15,GREEN,true));
         if(i.video) panel.addView(text(s(vid_note),12,MUTED,false));
+        new Moments(this).controls(panel,i);
         if(!i.note.isEmpty()) panel.addView(text(i.note,15,GREEN,false));
         if(!i.caption.isEmpty()) panel.addView(text(i.caption,15,INK,false));
         gap(panel,15);
@@ -652,7 +674,7 @@ public class MainActivity extends Screen {
         preview=new AlertDialog.Builder(this).setView(scroll).setNegativeButton(dismiss,null).show();
     }
 
-    private EditText field(LinearLayout form,String hint,String value) {
+    EditText field(LinearLayout form,String hint,String value) {
         EditText input=new EditText(this);
         input.setSingleLine(true); input.setHint(hint); input.setText(value); input.setTextSize(15);
         input.setTextColor(INK); input.setHintTextColor(MUTED);

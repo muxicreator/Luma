@@ -137,6 +137,9 @@ abstract class Screen extends Activity {
                     c.drawRoundRect(-10,-9,10,-4,2,2,p);
                     c.drawRoundRect(-9,-4,9,9,2,2,p);
                     c.drawLine(-3,1,3,1,p);
+                } else if(type==5) {
+                    c.drawCircle(0,0,9.6f,p);
+                    c.drawLine(0,-5,0,0,p); c.drawLine(0,0,4,2,p);
                 } else if(type==3) {
                     c.drawCircle(-2,-2,7,p); c.drawLine(3,3,9,9,p);
                 } else {
