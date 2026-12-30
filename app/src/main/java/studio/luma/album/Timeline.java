@@ -20,6 +20,10 @@ final class Timeline extends BaseAdapter {
     private static final int[] FILTERS={all,photo,movies,screens,star};
     private record Row(int type,String title,List<Item> items) {}
     private final List<Row> rows=new ArrayList<>();
+    private List<Item> matches=Collections.emptyList();
+    private String matchedPrompt="";
+    private Curator matchedCurator;
+    private int revision;
     private final MainActivity a;
     private final ListView list;
     private final EditText input;
@@ -54,6 +58,7 @@ final class Timeline extends BaseAdapter {
         list.setDivider(null);
         list.setVerticalScrollBarEnabled(false);
         list.setClipToPadding(false);
+        list.setClipChildren(false);
         list.setPadding(0,0,0,a.dp(92));
         stage.addView(list);
         list.setAdapter(this);
@@ -172,35 +177,52 @@ final class Timeline extends BaseAdapter {
     }
     Parcelable save() {
         input.removeCallbacks(search);
+        revision++;
         return list.onSaveInstanceState();
     }
 
-    private List<Item> results() {
-        String term=a.prompt.trim();
-        List<Item> source=a.items;
-        if(!term.isEmpty()) {
-            Request r=new Request(a,a.curator,term,Collections.emptyList());
-            source=r.result;
-            if(source.isEmpty()) {
-                String[] words=term.toLowerCase(Locale.ROOT).split("\\s+");
-                for(Item item:a.items) if(!item.hidden) {
-                    String text=item.corpus()+" "+a.curator.search(item).toLowerCase(Locale.ROOT);
-                    if(Arrays.stream(words).allMatch(text::contains))source.add(item);
-                }
+    private List<Item> results(String term,Curator index) {
+        Request r=new Request(a,index,term,Collections.emptyList());
+        if(r.result.isEmpty()) {
+            String[] words=term.toLowerCase(Locale.ROOT).split("\\s+");
+            for(Item item:index.all) if(!item.hidden) {
+                String text=item.corpus()+" "+index.search(item).toLowerCase(Locale.ROOT);
+                if(Arrays.stream(words).allMatch(text::contains))r.result.add(item);
             }
         }
+        return r.result;
+    }
+
+    void refresh(boolean reset) {
+        int ticket=++revision;
+        String term=a.prompt.trim();
+        Curator index=a.curator;
+        if(term.isEmpty()) {
+            build(a.items,reset);
+        } else if(term.equals(matchedPrompt) && index==matchedCurator) {
+            build(matches,reset);
+        } else {
+            a.images.execute(()->{
+                List<Item> found=results(term,index);
+                a.runOnUiThread(()->{
+                    if(ticket!=revision || a.home!=this || a.isDestroyed() || !term.equals(a.prompt.trim()))return;
+                    matchedCurator=index;
+                    matchedPrompt=term;
+                    matches=found;
+                    build(matches,reset);
+                });
+            });
+        }
+    }
+
+    private void build(List<Item> source,boolean reset) {
+        rows.clear();
         List<Item> visible=new ArrayList<>();
         for(Item item:source) {
             if(item.hidden || a.filter==1 && item.video || a.filter==2 && !item.video ||
                 a.filter==3 && !item.screenshot || a.filter==4 && !item.favorite)continue;
             visible.add(item);
         }
-        return visible;
-    }
-
-    void refresh(boolean reset) {
-        rows.clear();
-        List<Item> visible=results();
         boolean normal=a.prompt.trim().isEmpty() && a.filter==0 && a.grouping==0;
         if(normal && visible.size()>1) {
             Item feature=visible.stream().limit(80).filter(i->!i.video && !i.screenshot)
@@ -251,7 +273,9 @@ final class Timeline extends BaseAdapter {
         View anchor=list.getChildAt(pos-first);
         int top=anchor==null?0:anchor.getTop();
         Item item=pos>=0 && pos<rows.size() && rows.get(pos).type==STRIP?rows.get(pos).items.get(0):null;
-        int old=a.columns;
+        Map<Item,Rect> before=new IdentityHashMap<>();
+        tiles((tile,key)->before.put(key,bounds(tile)));
+
         a.columns=columns;
         a.prefs.edit().putInt("columns",columns).apply();
         refresh(false);
@@ -261,12 +285,41 @@ final class Timeline extends BaseAdapter {
                 break;
             }
         }
-        list.setPivotX(list.getWidth()/2f);
-        list.setPivotY(y);
-        float scale=old<columns?1.09f:.92f;
-        list.setScaleX(scale);list.setScaleY(scale);
-        list.animate().scaleX(1).scaleY(1).setDuration(255).setInterpolator(EASE).start();
+        list.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                list.getViewTreeObserver().removeOnPreDrawListener(this);
+                tiles((tile,key)->{
+                    Rect from=before.get(key),to=bounds(tile);
+                    if(from==null || to.isEmpty())return;
+                    tile.setPivotX(0); tile.setPivotY(0);
+                    tile.setTranslationX(from.left-to.left);
+                    tile.setTranslationY(from.top-to.top);
+                    tile.setScaleX((float)from.width()/to.width());
+                    tile.setScaleY((float)from.height()/to.height());
+                    tile.animate().translationX(0).translationY(0).scaleX(1).scaleY(1)
+                        .setDuration(265).setInterpolator(EASE).start();
+                });
+                return true;
+            }
+        });
     }
+
+    private Rect bounds(View tile) {
+        Rect rect=new Rect(0,0,tile.getWidth(),tile.getHeight());
+        list.offsetDescendantRectToMyCoords(tile,rect);
+        return rect;
+    }
+
+    private void tiles(java.util.function.BiConsumer<View,Item> action) {
+        for(int j=0;j<list.getChildCount();j++) {
+            if(!(list.getChildAt(j) instanceof LinearLayout row))continue;
+            for(int k=0;k<row.getChildCount();k++) {
+                View tile=row.getChildAt(k);
+                if(tile.getVisibility()==View.VISIBLE && tile.getTag() instanceof Item key)action.accept(tile,key);
+            }
+        }
+    }
+
     @Override public int getViewTypeCount(){return 3;}
     @Override public int getItemViewType(int pos){return rows.get(pos).type;}
     @Override public int getCount(){return rows.size();}
@@ -340,6 +393,8 @@ final class Timeline extends BaseAdapter {
         int side=(width-gap*(a.columns-1))/a.columns;
         if(line==null || line.getChildCount()!=a.columns) {
             line=a.box(true);
+            line.setClipChildren(false);
+            line.setClipToPadding(false);
             line.setPadding(0,0,0,gap);
             for(int j=0;j<a.columns;j++) {
                 FrameLayout cell=new FrameLayout(a);
@@ -362,6 +417,10 @@ final class Timeline extends BaseAdapter {
             cell.setVisibility(j<items.size()?View.VISIBLE:View.INVISIBLE);
             if(j>=items.size())continue;
             Item item=items.get(j);
+            cell.setTag(item);
+            cell.animate().cancel();
+            cell.setTranslationX(0);cell.setTranslationY(0);
+            cell.setScaleX(1);cell.setScaleY(1);
             ImageView pic=(ImageView)cell.getChildAt(0);
             pic.setContentDescription(item.name);
             a.thumb(pic,item,384);
