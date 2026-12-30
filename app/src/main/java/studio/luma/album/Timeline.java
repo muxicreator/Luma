@@ -27,8 +27,8 @@ final class Timeline extends BaseAdapter {
     private final View refraction;
     private final Runnable search=()->refresh(true);
     private final DateTimeFormatter date;
-    private ScaleGestureDetector pinch;
-    private boolean scrolled;
+    private Pinch pinch;
+    private boolean scrolled,zoomed;
 
     Timeline(MainActivity host,Parcelable state) {
         a=host;
@@ -36,9 +36,9 @@ final class Timeline extends BaseAdapter {
         FrameLayout stage=new FrameLayout(a) {
             boolean zooming;
             @Override public boolean dispatchTouchEvent(MotionEvent event) {
-                if(event.getActionMasked()==MotionEvent.ACTION_DOWN)zooming=false;
-                pinch.onTouchEvent(event);
-                if(!zooming && pinch.isInProgress()) {
+                if(event.getActionMasked()==MotionEvent.ACTION_DOWN)zoomed=zooming=false;
+                pinch.accept(event);
+                if(!zooming && pinch.active()) {
                     zooming=true;
                     MotionEvent cancel=MotionEvent.obtain(event);
                     cancel.setAction(MotionEvent.ACTION_CANCEL);
@@ -143,20 +143,14 @@ final class Timeline extends BaseAdapter {
                     .setDuration(210).setInterpolator(EASE).start();
             }
         });
-        pinch=new ScaleGestureDetector(a,new ScaleGestureDetector.SimpleOnScaleGestureListener() {
-            float factor;
-            boolean changed;
-            @Override public boolean onScaleBegin(ScaleGestureDetector d) {factor=1;changed=false;return true;}
-            @Override public boolean onScale(ScaleGestureDetector d) {
-                factor*=d.getScaleFactor();
-                if(!changed && (factor>1.12f && a.columns==4 || factor<.89f && a.columns==3)) {
-                    resize(a.columns==4?3:4,(int)d.getFocusY());
-                    changed=true;
+        pinch=new Pinch(stage) {
+            @Override void scale(float total,float step,float x,float y) {
+                if(total>1.17f && a.columns==4 && !zoomed || total<.85f && a.columns==3 && !zoomed) {
+                    resize(a.columns==4?3:4,(int)y);
+                    zoomed=true;
                 }
-                return true;
             }
-        });
-        pinch.setQuickScaleEnabled(false);
+        };
         refresh(false);
         if(state!=null)list.onRestoreInstanceState(state);
     }

@@ -206,7 +206,7 @@ final class PhotoViewer extends Dialog {
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         final RectF start=new RectF(),frame=new RectF();
         final GestureDetector taps;
-        final ScaleGestureDetector pinch;
+        final Pinch pinch;
         Bitmap bitmap;
         float progress,zoom=1,dx,dy;
         boolean multiple;
@@ -218,13 +218,11 @@ final class PhotoViewer extends Dialog {
             if(origin!=null && origin.getDrawable() instanceof BitmapDrawable drawable)bitmap=drawable.getBitmap();
             setContentDescription(item.name);
             setOnClickListener(v->toggle());
-            pinch=new ScaleGestureDetector(a,new ScaleGestureDetector.SimpleOnScaleGestureListener() {
-                @Override public boolean onScale(ScaleGestureDetector detector) {
-                    scale(zoom*detector.getScaleFactor(),detector.getFocusX(),detector.getFocusY());
-                    return true;
+            pinch=new Pinch(this) {
+                @Override void scale(float total,float step,float x,float y) {
+                    Photo.this.scale(zoom*step,x,y);
                 }
-            });
-            pinch.setQuickScaleEnabled(false);
+            };
             taps=new GestureDetector(a,new GestureDetector.SimpleOnGestureListener() {
                 @Override public boolean onDown(MotionEvent e){return true;}
                 @Override public boolean onSingleTapConfirmed(MotionEvent e){return performClick();}
@@ -238,7 +236,7 @@ final class PhotoViewer extends Dialog {
                     return true;
                 }
                 @Override public boolean onScroll(MotionEvent start,MotionEvent end,float x,float y) {
-                    if(zoom>1 && !pinch.isInProgress()) {
+                    if(zoom>1 && !pinch.active() && end.getPointerCount()==1) {
                         dx-=x;dy-=y;
                         clamp();
                         invalidate();
@@ -260,7 +258,7 @@ final class PhotoViewer extends Dialog {
                 if(zoomAnimator!=null)zoomAnimator.cancel();
             }
             if(event.getPointerCount()>1)multiple=true;
-            pinch.onTouchEvent(event);
+            pinch.accept(event);
             taps.onTouchEvent(event);
             return true;
         }
