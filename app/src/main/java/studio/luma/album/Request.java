@@ -52,10 +52,6 @@ final class Request {
         limit=count;
         calendar();
         if(failure!=0)return;
-        if(!prior && people.isEmpty() && !has(cmd_all) && !shots && !faces && !burst && !pick &&
-            !big && !videos && !has(cmd_when) && action!=op_show && !has(cmd_relative)) {
-            failure=no_request;return;
-        }
         for(int rule:new int[]{cmd_quote,cmd_scope,cmd_hide,cmd_fav,cmd_tag,cmd_story,cmd_burst,cmd_pick,cmd_movie,
             cmd_photo,cmd_screen,cmd_size,cmd_saved,cmd_many,cmd_people,cmd_count,cmd_relative,cmd_when,cmd_y,cmd_m,cmd_d,
             cmd_noise,cmd_all,cmd_filler}) text=pattern(rule).matcher(text).replaceAll(" ");

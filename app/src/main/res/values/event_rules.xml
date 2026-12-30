@@ -1,0 +1,20 @@
+<resources>
+    <string name="party_title">聚会</string>
+    <string name="travel_title">旅行</string>
+    <string name="wedding_title">婚礼</string>
+    <string name="meal_title">聚餐</string>
+    <string name="concert_title">演出</string>
+    <string name="outdoor_title">户外</string>
+    <string name="graduation_title">毕业</string>
+    <string name="birthday_title">生日</string>
+    <string name="person_moment">合影</string>
+    <string name="wedding_rule">婚礼|新郎|新娘|头纱</string>
+    <string name="travel_rule">旅行|旅游|度假|客机|机场|飞机|火车|行李箱|酒店|景点|旅途|旅拍|观光</string>
+    <string name="party_rule">舞会|聚会|聚餐|野餐|派对|庆祝|聚会|宴会</string>
+    <string name="meal_rule">美食|用餐|餐食|晚餐|午餐|餐厅|菜单</string>
+    <string name="concert_rule">演唱会|音乐节|歌手|舞台|音乐会</string>
+    <string name="outdoor_rule">海滩|冲浪|森林|山峰|徒步|露营|公园|瀑布|峡谷|度假|滑雪|骑行</string>
+    <string name="graduation_rule">毕业|学士帽</string>
+    <string name="birthday_rule">生日|蜡烛|生日蛋糕|许愿</string>
+    <string name="date_span">%1$s 至 %2$s</string>
+</resources>

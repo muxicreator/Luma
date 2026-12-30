@@ -4,12 +4,13 @@ import android.content.*;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.regex.Pattern;
 import studio.luma.album.Library.Item;
 import static studio.luma.album.R.string.*;
 
 final class Curator {
     static final class Group {
-        String id,title;
+        String id,title,theme="";
         final List<Item> items=new ArrayList<>();
         Group(String id,String title){this.id=id;this.title=title;}
         void add(Item i){items.add(i);}
@@ -17,7 +18,7 @@ final class Curator {
     final List<Group> people=new ArrayList<>(),bursts=new ArrayList<>(),events=new ArrayList<>(),stories=new ArrayList<>();
     final Map<String,Group> persons=new LinkedHashMap<>(),byBurst=new HashMap<>(),byEvent=new HashMap<>();
     final Map<String,String> names=new HashMap<>();
-    final List<Item> pool=new ArrayList<>();
+    final Map<Integer,Pattern> themes=new LinkedHashMap<>();
     final List<Item> all;
     final Context app;
     final SharedPreferences prefs;
@@ -30,10 +31,30 @@ final class Curator {
     }
     String search(Item item) {
         Group event=byEvent.get(item.key);
-        return names.getOrDefault(item.key,"")+" "+(event==null?"":prefs.getString(event.id,""));
+        return names.getOrDefault(item.key,"")+" "+(event==null?"":prefs.getString(event.id,"")+" "+event.theme);
+    }
+    private void rule(int title,int pattern){themes.put(title,Pattern.compile(app.getString(pattern)));}
+    private void inferTheme(Group group) {
+        int best=0,portraits=0;
+        for(Item i:group.items)if(i.analysis!=null && i.analysis.faces.size()>1)portraits++;
+        for(Map.Entry<Integer,Pattern> e:themes.entrySet()) {
+            int hits=0;
+            for(Item i:group.items) {
+                String evidence=(i.labels==null?"":i.labels)+" "+i.note+" "+i.caption;
+                if(e.getValue().matcher(evidence).find())hits++;
+            }
+            if(hits>=Math.max(2,(group.items.size()+3)/4) && hits>best) {
+                best=hits;group.theme=app.getString(e.getKey());
+            }
+        }
+        if(best==0 && portraits>=2)group.theme=app.getString(person_moment);
     }
     Curator(Context app,SharedPreferences prefs,List<Item> all) {
         this.app=app; this.prefs=prefs; this.all=all;
+        rule(wedding_title,wedding_rule);rule(birthday_title,birthday_rule);
+        rule(graduation_title,graduation_rule);rule(travel_title,travel_rule);
+        rule(party_title,party_rule);rule(concert_title,concert_rule);
+        rule(meal_title,meal_rule);rule(outdoor_title,outdoor_rule);
         Set<String> unique=new HashSet<>();
         Map<String,Group> months=new LinkedHashMap<>(),years=new LinkedHashMap<>();
         Group anniversary=new Group("anniversary",app.getString(last_year));
@@ -49,7 +70,6 @@ final class Curator {
                 names.merge(i.key,person.title,(a,b)->a+" "+b);
             }
             if(i.screenshot || !unique.add(identity(i))) continue;
-            pool.add(i);
             LocalDate day=date(i);
             if(day.getYear()!=now.getYear() && MonthDay.from(now).equals(MonthDay.from(day))) anniversary.add(i);
             months.computeIfAbsent(i.month,k->new Group(k,app.getString(month_mix,k))).add(i);
@@ -81,13 +101,26 @@ final class Curator {
             for(Item i:group.items) byBurst.put(i.key,group);
         }
         events.removeIf(g->g.items.size()<2);
+        for(Group g:events)inferTheme(g);
+        for(int j=events.size()-1;j>0;j--) {
+            Group older=events.get(j), newer=events.get(j-1);
+            Item last=newer.items.get(newer.items.size()-1);
+            if(older.theme.equals(app.getString(travel_title)) && older.theme.equals(newer.theme)
+                && last.taken-older.items.get(0).taken<=86400000L) {
+                newer.items.addAll(older.items);events.remove(j);
+            }
+        }
+        DateTimeFormatter fmt=DateTimeFormatter.ofPattern(app.getString(event_date));
         for(Group g:events) {
-            String day=date(g.items.get(0)).format(DateTimeFormatter.ofPattern(app.getString(event_date)));
+            String day=date(g.items.get(0)).format(fmt);
+            String first=date(g.items.get(g.items.size()-1)).format(fmt);
+            if(!first.equals(day)) day=app.getString(date_span,first,day);
             Map<String,Integer> votes=new LinkedHashMap<>();
             for(Item i:g.items) if(i.labels!=null) for(String tag:i.labels.split(" "))
                 if(!tag.isEmpty()) votes.merge(tag,1,Integer::sum);
             String topic=votes.entrySet().stream().filter(e->e.getValue()>=2).max(Map.Entry.comparingByValue())
                 .map(Map.Entry::getKey).orElse("");
+            if(!g.theme.isEmpty())topic=g.theme;
             g.title=prefs.getString(g.id,topic.isEmpty()?app.getString(day_event,day):app.getString(story_event,day,topic));
             for(Item i:g.items) byEvent.put(i.key,g);
         }
@@ -106,7 +139,7 @@ final class Curator {
     }
     List<Item> highlights(List<Item> input,int max) {
         List<Item> ordered=new ArrayList<>(input);
-        ordered.sort(Comparator.comparingInt((Item i)->rank(i)+(isPick(i)?35:0)).reversed());
+        ordered.sort(Comparator.comparingInt((Item i)->isPick(i)?1000+rank(i):rank(i)).reversed());
         List<Item> picks=new ArrayList<>();
         Set<String> used=new HashSet<>();
         Set<Group> selected=new HashSet<>();
@@ -117,6 +150,7 @@ final class Curator {
             picks.add(i);
         }
         if(picks.size()>max) {
+            picks.sort(Comparator.comparingInt(Curator::rank).reversed());
             List<Item> varied=new ArrayList<>();
             Set<String> days=new HashSet<>();
             for(Item i:picks) if(days.add(i.day.substring(0,10)) && varied.size()<max) varied.add(i);
