@@ -9,6 +9,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+Import-Module "$PSHOME\Modules\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1" -ErrorAction Stop
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 if ($NotesFile) {
     if ($Notes) { throw 'Specify notes or a notes file, not both' }
