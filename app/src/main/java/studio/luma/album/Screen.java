@@ -13,10 +13,10 @@ import android.widget.*;
 
 abstract class Screen extends Activity {
     static final int WHITE=Color.WHITE, BOTH=-1, WRAP=-2;
-    static final int[] STYLES={R.style.Theme,R.style.Iris,R.style.Noir};
-    static final int[] NAMES={R.string.clay,R.string.iris,R.string.noir};
+    static final int[] STYLES={R.style.Theme,R.style.Silver,R.style.Noir};
+    static final int[] NAMES={R.string.pure,R.string.silver,R.string.noir};
     static final PathInterpolator EASE=new PathInterpolator(.2f,0,.1f,1);
-    int palette,canvasColor,ink,muted,accent,onAccent,surface,wash,tint,sun,ridge;
+    int palette,canvasColor,ink,muted,accent,onAccent,surface,wash,tint,ice;
 
     void applyPalette(int index) {
         palette=index;
@@ -30,8 +30,7 @@ abstract class Screen extends Activity {
         surface=t.getColor(R.styleable.Palette_surfaceColor,WHITE);
         wash=t.getColor(R.styleable.Palette_washColor,surface);
         tint=t.getColor(R.styleable.Palette_tintColor,wash);
-        sun=t.getColor(R.styleable.Palette_sunColor,accent);
-        ridge=t.getColor(R.styleable.Palette_ridgeColor,ink);
+        ice=t.getColor(R.styleable.Palette_aiColor,accent);
         t.recycle();
         Window window=getWindow();
         window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(canvasColor));
@@ -52,7 +51,7 @@ abstract class Screen extends Activity {
             shape(row,index==palette?tint:Color.TRANSPARENT,16);
             pad(row,16,12);
             TypedArray colors=obtainStyledAttributes(STYLES[j],R.styleable.Palette);
-            for(int attr:new int[]{R.styleable.Palette_ridgeColor,R.styleable.Palette_sunColor,R.styleable.Palette_washColor}) {
+            for(int attr:new int[]{R.styleable.Palette_inkColor,R.styleable.Palette_canvasColor,R.styleable.Palette_washColor}) {
                 View sample=new View(this);
                 shape(sample,colors.getColor(attr,ink),12);
                 add(row,sample,20,20,0);
@@ -140,9 +139,10 @@ abstract class Screen extends Activity {
     void toast(String msg) { Toast.makeText(this,msg,Toast.LENGTH_LONG).show(); }
 
     View art() {
-        View lake=new View(this);
-        lake.setBackground(new Horizon(this,false));
-        return lake;
+        ImageView logo=new ImageView(this);
+        logo.setImageResource(R.drawable.mark);
+        logo.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        return logo;
     }
 
     ImageView icon(int drawable,int color,int edge) {

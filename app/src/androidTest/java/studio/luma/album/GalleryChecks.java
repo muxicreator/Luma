@@ -48,6 +48,8 @@ public final class GalleryChecks extends Instrumentation {
             expect(c.events.size()==2,"Event boundaries");
             expect(c.stories.get(0).items.equals(Arrays.asList(cat,dog,clip,best)),"Chronological deduplication");
             expect(new Request(context,c,fixture("summer"),none).result.equals(Arrays.asList(best,blurred)),"Seasonal search");
+            expect(new Request(context,c,context.getString(R.string.search_prompt),none).result.equals(Arrays.asList(best,blurred)),"Home search prompt");
+            expect(context.getString(R.string.coast).equals(c.places.get(best.key)),"Coastal scene grouping");
             expect(new Request(context,c,fixture("date"),none).result.equals(Arrays.asList(best,blurred)),"Month and day");
             expect(new Request(context,c,context.getString(R.string.example2),none).result.equals(Collections.singletonList(clip)),"Movie filter");
             expect(new Request(context,c,context.getString(R.string.example3),none).result.equals(Collections.singletonList(best)),"Burst query");

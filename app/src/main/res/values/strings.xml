@@ -1,7 +1,7 @@
 <resources>
     <string name="analyzing">选片与人物分组  %1$d / %2$d  ·  点按暂停</string>
     <string name="compare">查看分组</string>
-    <string name="title">拾光</string>
+    <string name="title">Lumina</string>
     <string name="gallery">照片</string>
     <string name="albums">相簿</string>
     <string name="tidy">整理</string>
@@ -46,7 +46,7 @@
     <string name="review">重复文件</string>
     <string name="dupinfo">%1$d 组完全相同的文件，副本共 %2$s</string>
     <string name="fold">收起副本</string>
-    <string name="foldhelp">每组保留第一项，其余移入「已收起」。仅改变拾光中的显示，不释放手机空间。</string>
+    <string name="foldhelp">每组保留第一项，其余移入「已收起」。仅改变Lumina中的显示，不释放手机空间。</string>
     <string name="no_dupes">暂未找到完全相同的文件</string>
     <string name="groupcount">%1$d 项相同</string>
     <string name="manage">快速查看</string>

@@ -38,6 +38,9 @@ public class MainActivity extends Screen {
     private GridView photoGrid;
     private EditText query;
     private Parcelable galleryState;
+    Timeline home;
+    int grouping,columns;
+    String prompt="";
     private static final int[] NAV_ICONS={R.drawable.ic_photos,R.drawable.ic_albums,
         R.drawable.ic_organize,R.drawable.ic_time,R.drawable.ic_chat};
     private static final int[] NAV_LABELS={gallery,albums,tidy,moments,assistant_tab};
@@ -91,13 +94,14 @@ public class MainActivity extends Screen {
     }
     @Override public void onBackPressed() { back(); }
     private void back() {
+        if(home!=null && home.clearSearch())return;
         if(searching) { endSearch(); return; }
         if (selection!=null) { selection=null; match=null; keyword=""; navigate(); }
         else if (page!=0 || filter!=0 || !keyword.isEmpty()) go(0);
         else moveTaskToBack(true);
     }
     void go(int p) {
-        if(filter!=0 || !keyword.isEmpty()) galleryState=null;
+        if(filter!=0) galleryState=null;
         page=p; selection=null; match=null; filter=0; keyword=""; searching=false; navigate();
     }
     private boolean allowed(String p) { return checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED; }
@@ -267,6 +271,7 @@ public class MainActivity extends Screen {
                 else {
                     curator=new Curator(this,prefs,items);
                     if(adapter!=null)adapter.refresh();
+                    if(home!=null)home.refresh(false);
                 }
             }
         });
@@ -293,25 +298,22 @@ public class MainActivity extends Screen {
     }
     private void layoutPage() {
         if(!ready) return;
-        if(photoGrid!=null && photoGrid.getChildCount()>0 && Boolean.TRUE.equals(photoGrid.getTag())) {
-            galleryState=photoGrid.onSaveInstanceState();
-        }
+        if(home!=null) galleryState=home.save();
+        home=null;
         root.removeAllViews(); adapter=null; photoGrid=null; query=null;
         LinearLayout top=box(true);
         top.setPadding(dp(selection!=null?6:20),dp(10),dp(10),dp(8));
-        if(page==0 && selection==null && !searching && !partial) top.setBackground(new Horizon(this,true));
         root.addView(top);
         if(selection!=null) add(top,button(R.drawable.ic_back,back,ink,this::back),44,48,0);
         LinearLayout heading=box(false);
         add(top,heading,0,WRAP,1);
-        TextView h=text(selection!=null?selection:s(new int[]{title,albums,tidy,moments,assistant_name}[page]),selection==null?29:21,ink,true);
+        TextView h=text(selection!=null?selection:s(new int[]{app_name,albums,tidy,moments,assistant_name}[page]),selection==null?30:21,ink,true);
         h.setSingleLine(); h.setEllipsize(TextUtils.TruncateAt.END);
+        h.setLetterSpacing(-.03f);
         heading.addView(h);
-        if (page==0 && selection==null) {
-            gap(heading,2);
-            int videos=0;
-            for(Item i:items) if(i.video) videos++;
-            heading.addView(text(s(full,items.size()-videos,videos)+(partial?"  ·  "+s(R.string.partial):""),13,muted,false));
+        if(page==0 && selection==null) {
+            if(partial) heading.addView(text(s(R.string.partial),12,muted,false));
+            add(top,button(R.drawable.ic_albums,albums,ink,()->go(1)),44,44,0);
         }
         if (s(hidden).equals(selection) && items.stream().anyMatch(i->i.hidden)) {
             top.addView(action(s(unfold),false,()->new AlertDialog.Builder(this)
@@ -330,7 +332,7 @@ public class MainActivity extends Screen {
                 if(!selected.isEmpty())play(selection,selected);
             }));gap(top,6);
         }
-        if(page==0 || selection!=null) {
+        if(selection!=null) {
             add(top,button(R.drawable.ic_search,find,ink,this::beginSearch),44,44,0);
         }
         ImageView dots=icon(R.drawable.ic_more,ink,44);
@@ -352,6 +354,11 @@ public class MainActivity extends Screen {
         pad(status,8,9);
         add(root,status,BOTH,WRAP,0);
         showProgress(remote?remoteProgress:progress);
+        if(page==0 && selection==null) {
+            if(columns==0)columns=prefs.getInt("columns",palette==1?4:3);
+            home=new Timeline(this,galleryState);
+            return;
+        }
         View rule=new View(this);
         rule.setBackgroundColor((ink&0xffffff)|0x18000000);
         root.addView(rule,new LinearLayout.LayoutParams(BOTH,1));
@@ -385,7 +392,8 @@ public class MainActivity extends Screen {
     }
     private void appearance() {
         choosePalette(index->{
-            prefs.edit().putInt("palette",index).apply();
+            columns=index==1?4:3;
+            prefs.edit().putInt("palette",index).putInt("columns",columns).apply();
             applyPalette(index);
             if(ready) { layoutPage(); arrive(body); }
             else welcome();
@@ -393,10 +401,20 @@ public class MainActivity extends Screen {
     }
     private void menu(View anchor) {
         PopupMenu pop=new PopupMenu(this,anchor);
+        if(home!=null) {
+            pop.getMenu().add(0,density,0,density);
+            pop.getMenu().add(0,moments,0,moments);
+            pop.getMenu().add(0,assistant_name,0,assistant_name);
+            pop.getMenu().add(0,tidy,0,tidy);
+        }
         for(int res:new int[]{appearance,refresh,access,settings,configure})
             pop.getMenu().add(0,res,0,res);
         pop.setOnMenuItemClickListener(m->{
             int id=m.getItemId();
+            if(id==density && home!=null)home.resize(columns==3?4:3,0);
+            if(id==moments)go(3);
+            if(id==assistant_name)go(4);
+            if(id==tidy)go(2);
             if(id==appearance) appearance();
             if(id==refresh) { paused=false; load(); }
             if(id==access) permission();
@@ -456,20 +474,11 @@ public class MainActivity extends Screen {
         });
     }
     private void gallery() {
-        if(selection==null) tabs(body,new int[]{all,photo,movies,screens,star},filter,n->{
-            filter=n;
-            photoGrid.setTag(filter==0 && !searching);
-            galleryState=null;
-            adapter.refresh();
-            photoGrid.setSelection(0);
-            arrive(photoGrid);
-        });
-        else gap(body,8);
+        gap(body,8);
         TextView hint=text(s(items.isEmpty()?empty:none),15,muted,false);
         hint.setGravity(Gravity.CENTER); pad(hint,10,40);
         body.addView(hint);
         photoGrid=new GridView(this);
-        photoGrid.setTag(selection==null && filter==0 && !searching);
         photoGrid.setNumColumns(GridView.AUTO_FIT);
         photoGrid.setColumnWidth(dp(94));
         photoGrid.setVerticalSpacing(dp(5)); photoGrid.setHorizontalSpacing(dp(5));
@@ -479,8 +488,6 @@ public class MainActivity extends Screen {
         add(body,photoGrid,BOTH,0,1);
         adapter=new Gallery(hint);
         photoGrid.setAdapter(adapter);
-        if(Boolean.TRUE.equals(photoGrid.getTag()) && galleryState!=null)
-            photoGrid.onRestoreInstanceState(galleryState);
         photoGrid.setOnItemClickListener((a,v,pos,id)->detail(((Gallery)a.getAdapter()).getItem(pos)));
     }
     private final class Gallery extends BaseAdapter {
@@ -563,7 +570,7 @@ public class MainActivity extends Screen {
             if(!id.equals(v.getTag())) return;
             try {
                 Bitmap value=db.thumb(i,edge);
-                if(edge<=800) cache.put(id,value);
+                if(edge<=1200) cache.put(id,value);
                 runOnUiThread(()->{
                     if(!id.equals(v.getTag()))return;
                     v.setImageBitmap(value);
@@ -784,6 +791,7 @@ public class MainActivity extends Screen {
         add(row,control,0,72,1);
     }
 
+    void detail(Item i,ImageView origin) { detail(i); }
     void detail(Item i) {
         LinearLayout panel=box(false);
         ScrollView scroll=new ScrollView(this);

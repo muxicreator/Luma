@@ -17,7 +17,7 @@ final class Curator {
     }
     final List<Group> people=new ArrayList<>(),bursts=new ArrayList<>(),events=new ArrayList<>(),stories=new ArrayList<>();
     final Map<String,Group> persons=new LinkedHashMap<>(),byBurst=new HashMap<>(),byEvent=new HashMap<>();
-    final Map<String,String> names=new HashMap<>();
+    final Map<String,String> names=new HashMap<>(),places=new HashMap<>();
     final Map<Integer,Pattern> themes=new LinkedHashMap<>();
     final List<Item> all;
     final Context app;
@@ -31,7 +31,7 @@ final class Curator {
     }
     String search(Item item) {
         Group event=byEvent.get(item.key);
-        return names.getOrDefault(item.key,"")+" "+(event==null?"":prefs.getString(event.id,"")+" "+event.theme);
+        return places.getOrDefault(item.key,"")+" "+names.getOrDefault(item.key,"")+" "+(event==null?"":prefs.getString(event.id,"")+" "+event.theme);
     }
     private void rule(int title,int pattern){themes.put(title,Pattern.compile(app.getString(pattern)));}
     private void inferTheme(Group group) {
@@ -61,8 +61,18 @@ final class Curator {
         LocalDate now=LocalDate.now();
         Group current=null;
         List<Group> recent=new ArrayList<>();
+        Set<String> scenes=new HashSet<>(Arrays.asList(app.getString(place_names).split("[|]")));
+        String beach=app.getString(beach_label),lake=app.getString(lake_label);
         for(Item i:all) {
             if(i.hidden) continue;
+            String place=prefs.getString("place:"+i.key,"");
+            if(place.isEmpty() && i.labels!=null) {
+                for(String label:i.labels.split(" ")) if(scenes.contains(label)) {
+                    place=label.equals(beach)?app.getString(coast):label.equals(lake)?app.getString(shore):label;
+                    break;
+                }
+            }
+            if(!place.isEmpty())places.put(i.key,place);
             if(i.analysis!=null) for(Analysis.Portrait p:i.analysis.faces) {
                 Group person=persons.computeIfAbsent(p.person,id->new Group(id,prefs.getString("person:"+id,
                     app.getString(portrait_name,persons.size()+1))));

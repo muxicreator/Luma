@@ -1,6 +1,6 @@
 <resources>
     <string name="assistant_tab">助手</string>
-    <string name="ask">想找什么，或者想怎样整理？</string>
+    <string name="ask">\u60f3\u627e\u54ea\u4e00\u523b\uff1f</string>
     <string name="ask_hint">例如，找去年夏天的海边照片</string>
     <string name="example1">帮我找出宠物照片</string>
     <string name="example2">有哪些视频？按大小排列</string>
@@ -10,7 +10,7 @@
     <string name="example6">给这些加上「旅行」标签</string>
     <string name="new_chat">新对话</string>
     <string name="submit">发送</string>
-    <string name="local_chat">本机理解常用指令，可接着说“把这些加入收藏”。</string>
+    <string name="local_chat">\u6309\u65f6\u95f4\u3001\u4eba\u7269\u6216\u573a\u666f\u67e5\u627e</string>
     <string name="external_chat">用大模型理解这句话</string>
     <string name="text_notice">仅把这条指令发送到 %1$s，不发送照片、标签库或历史对话。</string>
     <string name="thinking">正在理解指令…</string>
@@ -25,7 +25,7 @@
     <string name="undo">撤销上一步</string>
     <string name="reverted">已撤销上一步</string>
     <string name="void_undo">没有可撤销的修改</string>
-    <string name="commit_confirm">%1$s，共 %2$d 项。仅更改拾光中的记录。</string>
+    <string name="commit_confirm">%1$s，共 %2$d 项。仅更改Lumina中的记录。</string>
     <string name="apply">确认</string>
     <string name="tag_action">添加标签「%1$s」</string>
     <string name="query_title">助手找到的内容</string>
@@ -78,7 +78,7 @@
     <string name="pending_tag">请用「」括起要添加的标签，例如「旅行」。</string>
     <string name="op_show">查看</string>
     <string name="op_tag">添加标签</string>
-    <string name="assistant_name">拾光助手</string>
+    <string name="assistant_name">Lumina助手</string>
     <string name="confirm_header">即将%1$s</string>
     <string name="cmd_filler">怎么样|是否|这组|请问</string>
 </resources>
