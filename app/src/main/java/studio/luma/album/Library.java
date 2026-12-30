@@ -4,6 +4,7 @@ import android.content.*;
 import android.database.Cursor;
 import android.database.sqlite.*;
 import android.graphics.Bitmap;
+import android.graphics.ImageDecoder;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.provider.MediaStore;
@@ -119,6 +120,17 @@ final class Library extends SQLiteOpenHelper {
     }
 
     Bitmap thumb(Item item, int edge) throws IOException {
+        if(!item.video && edge>=640) {
+            try {
+                return ImageDecoder.decodeBitmap(ImageDecoder.createSource(app.getContentResolver(),item.uri),
+                    (decoder,info,source)->{
+                        Size s=info.getSize();
+                        double scale=Math.min(1.0,(double)edge/Math.max(s.getWidth(),s.getHeight()));
+                        decoder.setTargetSize(Math.max(1,(int)(scale*s.getWidth())),Math.max(1,(int)(scale*s.getHeight())));
+                        decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                    });
+            } catch(IOException | RuntimeException ignored) {}
+        }
         return app.getContentResolver().loadThumbnail(item.uri,new Size(edge,edge),null);
     }
 

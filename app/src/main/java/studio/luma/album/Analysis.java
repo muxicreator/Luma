@@ -183,7 +183,7 @@ final class Analysis {
         }
         Analysis inspect(Item i) throws Exception {
             Analysis r=new Analysis();
-            List<Bitmap> frames=db.frames(i,640);
+            List<Bitmap> frames=db.frames(i,896);
             int index=0,faces=0;
             Set<String> included=new HashSet<>();
             for(Bitmap src:frames) {
