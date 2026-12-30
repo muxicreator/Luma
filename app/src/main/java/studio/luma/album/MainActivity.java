@@ -1,0 +1,693 @@
+package studio.luma.album;
+
+import android.app.*;
+import android.content.*;
+import android.content.pm.PackageManager;
+import android.graphics.*;
+import android.net.Uri;
+import android.os.*;
+import android.provider.Settings;
+import android.text.*;
+import android.text.format.Formatter;
+import android.util.LruCache;
+import android.view.*;
+import android.widget.*;
+import com.google.mlkit.vision.label.ImageLabeler;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.function.Predicate;
+import studio.luma.album.Library.Item;
+import static android.Manifest.permission.*;
+import static studio.luma.album.R.string.*;
+
+public class MainActivity extends Screen {
+    private final ExecutorService jobs=Executors.newSingleThreadExecutor();
+    private final ExecutorService images=Executors.newFixedThreadPool(3);
+    private final ExecutorService requests=Executors.newSingleThreadExecutor();
+    private final LruCache<String,Bitmap> cache=new LruCache<>(24*1024*1024) {
+        protected int sizeOf(String k,Bitmap b) { return b.getAllocationByteCount(); }
+    };
+    private Library db;
+    private SharedPreferences prefs;
+    private LinearLayout root,body;
+    private TextView status;
+    private List<Item> items=new ArrayList<>();
+    private int page,filter,tab;
+    private volatile int generation;
+    private volatile boolean paused,stop,active;
+    private boolean indexing,retryIndex,remote,partial,ready,checking,badHash;
+    private String remoteProgress="",keyword="",progress="";
+    private String selection;
+    private Predicate<Item> match;
+    private Gallery adapter;
+    private AlertDialog preview;
+    private Vision vision;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        db=new Library(this);
+        prefs=getSharedPreferences("options",MODE_PRIVATE);
+        root=box(false);
+        setContentView(root);
+        getWindow().setDecorFitsSystemWindows(false);
+        root.setOnApplyWindowInsetsListener((v,in)->{
+            Insets safe=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
+            v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+            return in;
+        });
+        if (Build.VERSION.SDK_INT>=33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,this::back);
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        active=true;
+        load();
+    }
+    @Override protected void onStop() {
+        active=false;
+        stop=true;
+        generation++;
+        super.onStop();
+    }
+    @Override protected void onDestroy() {
+        generation++;
+        jobs.shutdownNow(); images.shutdownNow(); requests.shutdownNow();
+        super.onDestroy();
+    }
+    @Override public void onBackPressed() { back(); }
+    private void back() {
+        if (selection!=null) { selection=null; match=null; keyword=""; render(); }
+        else if (page!=0 || filter!=0 || !keyword.isEmpty()) go(0);
+        else moveTaskToBack(true);
+    }
+    private void go(int p) {
+        page=p; selection=null; match=null; filter=0; keyword=""; render();
+    }
+    private boolean allowed(String p) { return checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED; }
+    private void permission() {
+        int api=Build.VERSION.SDK_INT;
+        String[] options=api>=34?new String[]{READ_MEDIA_IMAGES,READ_MEDIA_VIDEO,READ_MEDIA_VISUAL_USER_SELECTED}
+            :api>=33?new String[]{READ_MEDIA_IMAGES,READ_MEDIA_VIDEO}:new String[]{READ_EXTERNAL_STORAGE};
+        requestPermissions(options,1);
+    }
+    private void settings() {
+        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));
+    }
+    private void welcome() {
+        root.removeAllViews();
+        LinearLayout panel=scroll(root);
+        panel.setGravity(Gravity.CENTER_HORIZONTAL);
+        gap(panel,32);
+        ImageView logo=new ImageView(this);
+        logo.setImageResource(R.drawable.mark);
+        add(panel,logo,48,48,0);
+        gap(panel,10);
+        panel.addView(text(s(app_name),17,GREEN,true));
+        gap(panel,20);
+        add(panel,art(),BOTH,275,0);
+        gap(panel,24);
+        panel.addView(text(s(welcome),29,INK,true));
+        TextView copy=text(s(intro),16,MUTED,false);
+        copy.setLineSpacing(dp(6),1);
+        copy.setGravity(Gravity.CENTER);
+        pad(copy,14,16);
+        panel.addView(copy);
+        gap(panel,15);
+        add(panel,action(s(authorize),true,this::permission),BOTH,54,0);
+        gap(panel,14);
+        panel.addView(text(s(access_tip),14,MUTED,false));
+        if (prefs.getBoolean("asked",false)) {
+            TextView link=text(s(settings),14,GREEN,true);
+            pad(link,10,12);
+            link.setOnClickListener(x->settings());
+            panel.addView(link);
+        }
+    }
+    @Override public void onRequestPermissionsResult(int id,String[] permissions,int[] results) {
+        super.onRequestPermissionsResult(id,permissions,results);
+        prefs.edit().putBoolean("asked",true).apply();
+    }
+    private void load() {
+        int ticket=++generation;
+        boolean old=Build.VERSION.SDK_INT<33;
+        boolean photos=allowed(old?READ_EXTERNAL_STORAGE:READ_MEDIA_IMAGES);
+        boolean movies=allowed(old?READ_EXTERNAL_STORAGE:READ_MEDIA_VIDEO);
+        boolean selected=Build.VERSION.SDK_INT>=34 && allowed(READ_MEDIA_VISUAL_USER_SELECTED);
+        partial=!(photos&&movies);
+        if (preview!=null) preview.dismiss();
+        if (!photos && !movies && !selected) {
+            items.clear(); cache.evictAll(); ready=false; welcome(); return;
+        }
+        if (!ready || partial) {
+            root.removeAllViews();
+            TextView wait=text(s(loading),16,GREEN,false);
+            wait.setGravity(Gravity.CENTER);
+            add(root,wait,BOTH,BOTH,0);
+        }
+        jobs.execute(()->{
+            try {
+                List<Item> list=db.read(photos||selected,movies||selected);
+                if (ticket!=generation) return;
+                runOnUiThread(()->{
+                    if (ticket!=generation) return;
+                    items=list; ready=true; checking=true; badHash=false;
+                    progress=s(scan); indexing=true; retryIndex=false; render();
+                });
+                index(list,ticket);
+            } catch (Exception e) {
+                runOnUiThread(()->{
+                    if (ticket==generation) { ready=false; welcome(); toast(s(error)); }
+                });
+            }
+        });
+    }
+    private void index(List<Item> list,int ticket) {
+        Map<Long,Integer> sizes=new HashMap<>();
+        for(Item i:list) sizes.merge(i.bytes,1,Integer::sum);
+        boolean missed=false;
+        for(Item i:list) {
+            if(ticket!=generation) return;
+            if (i.hash==null && sizes.get(i.bytes)>1) {
+                try { db.fingerprint(i); } catch (Exception e) { missed=true; }
+            }
+        }
+        boolean errors=missed;
+        runOnUiThread(()->{
+            if (ticket!=generation) return;
+            checking=false; badHash=errors;
+            if (page==2 && selection==null && !remote) render();
+        });
+        int ok=0;
+        for(Item i:list) if (i.labels!=null) ok++;
+        if(ok<list.size() && !paused) {
+            try (ImageLabeler model=Library.model()) {
+                int n=0;
+                for(Item i:list) {
+                    if (ticket!=generation || paused) break;
+                    if (i.labels!=null) continue;
+                    try { db.classify(i,model); ok++; } catch(Exception ignored) {}
+                    if (n++%8==0) update(ticket,s(busy,ok,list.size()),false);
+                }
+            } catch(Exception ignored) {}
+        }
+        update(ticket,paused?s(resume):ok==list.size()?s(done,ok,list.size()):s(failed,list.size()-ok),true);
+    }
+    private void update(int ticket,String message,boolean finish) {
+        runOnUiThread(()->{
+            if (ticket!=generation) return;
+            progress=message; indexing=!finish; retryIndex=finish && items.stream().anyMatch(i->i.labels==null);
+            if(!remote) status.setText(message);
+            if(finish && !remote) {
+                if(page==1 && selection==null) render();
+                else if(adapter!=null) adapter.refresh();
+            }
+        });
+    }
+    private void render() {
+        if(!ready) return;
+        root.removeAllViews(); adapter=null;
+        LinearLayout top=box(true);
+        pad(top,20,8); root.addView(top);
+        if(selection!=null) {
+            TextView arrow=text("‹",32,GREEN,true);
+            arrow.setContentDescription(s(back)); arrow.setOnClickListener(v->back());
+            add(top,arrow,40,48,0);
+        }
+        LinearLayout heading=box(false);
+        add(top,heading,0,WRAP,1);
+        TextView h=text(selection!=null?selection:s(new int[]{title,albums,tidy}[page]),selection==null?28:23,INK,true);
+        h.setSingleLine(); h.setEllipsize(TextUtils.TruncateAt.END);
+        heading.addView(h);
+        if (page==0 && selection==null) {
+            int videos=0;
+            for(Item i:items) if(i.video) videos++;
+            heading.addView(text(s(full,items.size()-videos,videos)+(partial?"  ·  "+s(R.string.partial):""),13,MUTED,false));
+        }
+        View dots=symbol(4,INK);
+        shape(dots,LIGHT,22);
+        dots.setContentDescription(s(more));
+        dots.setOnClickListener(v->menu(v));
+        add(top,dots,44,44,0);
+        body=box(false);
+        add(root,body,BOTH,0,1);
+        status=text(remote?remoteProgress:progress,13,GREEN,false);
+        status.setGravity(Gravity.CENTER);
+        status.setOnClickListener(v->{
+            if(remote){ stop=true; status.setText(s(stopping)); }
+            else if(paused || retryIndex) { paused=false; load(); }
+            else if(indexing) { paused=true; status.setText(s(resume)); }
+        });
+        add(root,status,BOTH,34,0);
+        LinearLayout nav=box(true);
+        nav.setBackgroundColor(WHITE);
+        add(root,nav,BOTH,68,0);
+        for(int pos=0;pos<3;pos++) {
+            final int which=pos;
+            boolean on=page==pos;
+            LinearLayout entry=box(false);
+            entry.setGravity(Gravity.CENTER);
+            View icon=symbol(pos,on?GREEN:MUTED);
+            if(on) shape(icon,MINT,18);
+            add(entry,icon,62,33,0);
+            entry.addView(text(s(new int[]{gallery,albums,tidy}[pos]),12,on?GREEN:MUTED,on));
+            add(nav,entry,0,BOTH,1);
+            entry.setOnClickListener(v->go(which));
+        }
+        if(page==0 || selection!=null) gallery();
+        else if(page==1) albums();
+        else organize();
+    }
+    private void menu(View anchor) {
+        PopupMenu pop=new PopupMenu(this,anchor);
+        for(int res:new int[]{refresh,access,settings,configure})
+            pop.getMenu().add(0,res,0,res);
+        pop.setOnMenuItemClickListener(m->{
+            int id=m.getItemId();
+            if(id==refresh) { paused=false; load(); }
+            if(id==access) permission();
+            if(id==settings) settings();
+            if(id==configure) configure();
+            return true;
+        });
+        pop.show();
+    }
+
+    private void chips(int[] ids,int current,java.util.function.IntConsumer choose) {
+        HorizontalScrollView sc=new HorizontalScrollView(this);
+        sc.setHorizontalScrollBarEnabled(false);
+        LinearLayout row=box(true);
+        pad(row,16,12); sc.addView(row); body.addView(sc);
+        for(int k=0;k<ids.length;k++) {
+            int ix=k;
+            TextView v=text(s(ids[k]),14,k==current?WHITE:MUTED,k==current);
+            shape(v,k==current?GREEN:LIGHT,22);
+            pad(v,17,9);
+            v.setOnClickListener(x->choose.accept(ix));
+            row.addView(v); gap(row,7);
+            if (current==ix && ix>=3) sc.post(()->sc.fullScroll(View.FOCUS_RIGHT));
+        }
+    }
+    private void select(String name,Predicate<Item> p) {
+        selection=name; match=p; keyword=""; render();
+    }
+    private void gallery() {
+        LinearLayout bar=box(true);
+        shape(bar,LIGHT,18);
+        pad(bar,14,0);
+        add(bar,symbol(3,MUTED),23,40,0);
+        gap(bar,8);
+        EditText query=new EditText(this);
+        query.setText(keyword); query.setSingleLine(true); query.setHint(search);
+        query.setBackground(null); query.setTextColor(INK); query.setHintTextColor(MUTED);
+        query.setTextSize(15); query.setPadding(0,0,0,0);
+        query.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        add(bar,query,0,BOTH,1);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(BOTH,dp(48));
+        lp.setMargins(dp(16),dp(8),dp(16),0); body.addView(bar,lp);
+        if(selection==null) chips(new int[]{all,photo,movies,screens,star},filter,n->{filter=n;render();});
+        else gap(body,12);
+        TextView hint=text(s(items.isEmpty()?empty:none),15,MUTED,false);
+        hint.setGravity(Gravity.CENTER); pad(hint,10,40);
+        body.addView(hint);
+        GridView grid=new GridView(this);
+        grid.setNumColumns(3); grid.setVerticalSpacing(dp(3)); grid.setHorizontalSpacing(dp(3));
+        pad(grid,5,0); grid.setVerticalScrollBarEnabled(true);
+        add(body,grid,BOTH,0,1);
+        adapter=new Gallery(hint);
+        grid.setAdapter(adapter);
+        grid.setOnItemClickListener((a,v,pos,id)->detail(((Gallery)a.getAdapter()).getItem(pos)));
+        query.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+            public void onTextChanged(CharSequence val,int start,int before,int count) {
+                keyword=val.toString();
+                if(adapter!=null) adapter.refresh();
+            }
+            public void afterTextChanged(Editable s) {}
+        });
+    }
+    private final class Gallery extends BaseAdapter {
+        final List<Item> shown=new ArrayList<>();
+        final TextView hint;
+        Gallery(TextView h){hint=h;refresh();}
+        void refresh() {
+            shown.clear();
+            String[] words=keyword.toLowerCase(Locale.ROOT).trim().split("\\s+");
+            for(Item i:items) {
+                if(match!=null) { if(!match.test(i)) continue; }
+                else if (i.hidden || (filter==1 && i.video) || (filter==2 && !i.video) ||
+                    (filter==3 && !i.screenshot) || (filter==4 && !i.favorite)) continue;
+                if (!keyword.trim().isEmpty()) {
+                    String data=i.corpus()+" "+s(i.video?movies:photo)+(i.screenshot?s(screens):"");
+                    boolean keep=true;
+                    for(String word:words) if(!data.contains(word)) keep=false;
+                    if(!keep) continue;
+                }
+                shown.add(i);
+            }
+            if(s(big).equals(selection)) shown.sort(Comparator.comparingLong((Item i)->i.bytes).reversed());
+            hint.setVisibility(shown.isEmpty()?View.VISIBLE:View.GONE);
+            notifyDataSetChanged();
+        }
+        public int getCount(){return shown.size();}
+        public Item getItem(int i){return shown.get(i);}
+        public long getItemId(int i){return i;}
+        public View getView(int pos,View reuse,ViewGroup parent) {
+            FrameLayout cell=(FrameLayout)reuse;
+            if(cell==null) {
+                cell=new FrameLayout(MainActivity.this);
+                shape(cell,LIGHT,6);
+                ImageView tile=new ImageView(MainActivity.this);
+                tile.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                cell.addView(tile,new FrameLayout.LayoutParams(BOTH,BOTH));
+                TextView badge=text("",11,WHITE,true);
+                shape(badge,0x930a201c,5); pad(badge,5,2);
+                FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(WRAP,WRAP,Gravity.RIGHT|Gravity.BOTTOM);
+                lp.setMargins(0,0,dp(5),dp(5)); cell.addView(badge,lp);
+            }
+            cell.setLayoutParams(new AbsListView.LayoutParams(BOTH,((GridView)parent).getColumnWidth()));
+            Item item=getItem(pos);
+            ImageView tile=(ImageView)cell.getChildAt(0);
+            tile.setContentDescription(item.name);
+            thumb(tile,item,384);
+            TextView badge=(TextView)cell.getChildAt(1);
+            String label=(item.favorite?"★ ":"")+(item.video?"▶ "+item.time():"");
+            if(s(big).equals(selection)) label=size(item.bytes);
+            badge.setText(label);
+            badge.setVisibility(label.isEmpty()?View.GONE:View.VISIBLE);
+            return cell;
+        }
+    }
+    private String size(long bytes) {return Formatter.formatShortFileSize(this,bytes);}
+    private void thumb(ImageView v,Item i,int edge) {
+        String id=i.key+"@"+edge;
+        v.setTag(id);
+        Bitmap bitmap=cache.get(id);
+        v.setImageBitmap(bitmap);
+        if(bitmap!=null) return;
+        images.submit(()->{
+            if(!id.equals(v.getTag())) return;
+            try {
+                Bitmap value=db.thumb(i,edge);
+                if(edge<=384) cache.put(id,value);
+                runOnUiThread(()->{ if(id.equals(v.getTag())) v.setImageBitmap(value); });
+            } catch(Exception ignored) {}
+        });
+    }
+    private void albums() {
+        chips(new int[]{topics,months,dirs},tab,v->{tab=v;render();});
+        Map<String,List<Item>> groups=new LinkedHashMap<>();
+        for(Item i:items) if(!i.hidden) {
+            Set<String> keys=new LinkedHashSet<>();
+            if(tab==0) {
+                String words=((i.labels==null?"":i.labels)+" "+i.note).trim();
+                if(!words.isEmpty()) keys.addAll(Arrays.asList(words.split("\\s+")));
+                if(i.screenshot) keys.add(s(screens));
+                if(keys.isEmpty() && i.labels!=null) keys.add(s(unsorted));
+            } else keys.add(tab==1?i.month:i.folder);
+            for(String key:keys) groups.computeIfAbsent(key,k->new ArrayList<>()).add(i);
+        }
+        List<String> keys=new ArrayList<>(groups.keySet());
+        if(tab!=1) keys.sort(Comparator.comparingInt((String k)->groups.get(k).size()).reversed());
+        if(keys.isEmpty()) {
+            TextView h=text(s(items.isEmpty()?empty:empty_topics),15,MUTED,false); pad(h,20,24); body.addView(h); return;
+        }
+        GridView grid=new GridView(this);
+        grid.setNumColumns(2); grid.setHorizontalSpacing(dp(12)); grid.setVerticalSpacing(dp(16));
+        pad(grid,18,4); add(body,grid,BOTH,0,1);
+        grid.setAdapter(new BaseAdapter() {
+            public int getCount(){return keys.size();}
+            public String getItem(int n){return keys.get(n);}
+            public long getItemId(int n){return n;}
+            public View getView(int n,View reuse,ViewGroup p) {
+                LinearLayout cell=(LinearLayout)reuse;
+                if(cell==null) {
+                    cell=box(false);
+                    ImageView tile=new ImageView(MainActivity.this);
+                    tile.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    shape(tile,LIGHT,15); add(cell,tile,BOTH,125,0);
+                    TextView name=text("",16,INK,true);
+                    name.setSingleLine(); name.setEllipsize(TextUtils.TruncateAt.END);
+                    pad(name,2,5); cell.addView(name);
+                }
+                String key=keys.get(n);
+                List<Item> group=groups.get(key);
+                thumb((ImageView)cell.getChildAt(0),group.get(0),384);
+                ((TextView)cell.getChildAt(1)).setText(key+"  ·  "+group.size());
+                return cell;
+            }
+        });
+        grid.setOnItemClickListener((a,v,n,id)->{
+            String key=keys.get(n);
+            int kind=tab;
+            select(key,i->!i.hidden && (kind==1?i.month.equals(key):kind==2?i.folder.equals(key):inTopic(i,key)));
+        });
+    }
+    private boolean inTopic(Item i,String key) {
+        String tags=((i.labels==null?"":i.labels)+" "+i.note).trim();
+        if(i.screenshot && key.equals(s(screens))) return true;
+        if(tags.isEmpty() && !i.screenshot && i.labels!=null && key.equals(s(unsorted))) return true;
+        return Arrays.asList(tags.split("\\s+")).contains(key);
+    }
+
+    private void row(LinearLayout panel,int label,String extra,Runnable run) {
+        LinearLayout line=box(true);
+        shape(line,WHITE,16); pad(line,16,15);
+        add(line,text(s(label),16,INK,true),0,WRAP,1);
+        line.addView(text(extra+"   ›",15,GREEN,false));
+        line.setOnClickListener(x->run.run());
+        panel.addView(line); gap(panel,8);
+    }
+
+    private void organize() {
+        LinearLayout panel=scroll(body);
+        Map<String,List<Item>> hashes=new LinkedHashMap<>();
+        int shots=0,archived=0,captions=0;
+        long videoSize=0;
+        for(Item i:items) {
+            if(i.hidden) {archived++; continue;}
+            if(i.screenshot) shots++;
+            if(i.video) videoSize+=i.bytes;
+            if(!i.caption.isEmpty()) captions++;
+            if(i.hash!=null) hashes.computeIfAbsent(i.hash,k->new ArrayList<>()).add(i);
+        }
+        List<List<Item>> groups=new ArrayList<>();
+        List<Item> copies=new ArrayList<>();
+        long bytes=0;
+        for(List<Item> g:hashes.values()) if(g.size()>1) {
+            g.sort(Comparator.comparingInt((Item i)->i.favorite?0:i.screenshot?2:1));
+            groups.add(g);
+            copies.addAll(g.subList(1,g.size()));
+            bytes+=g.get(0).bytes*(g.size()-1);
+        }
+        LinearLayout hero=box(false);
+        shape(hero,0xff114e45,24);
+        pad(hero,20,20); panel.addView(hero);
+        hero.addView(text(s(review),21,WHITE,true)); gap(hero,7);
+        hero.addView(text(checking?s(dupcheck):groups.isEmpty()?s(badHash?dup_fail:no_dupes):s(dupinfo,groups.size(),size(bytes)),15,MINT,false));
+        if(!checking && !groups.isEmpty()) {
+            gap(hero,15);
+            LinearLayout line=box(true);
+            for(int j=0;j<Math.min(3,groups.size());j++) {
+                ImageView v=new ImageView(this);
+                shape(v,MINT,10); v.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                thumb(v,groups.get(j).get(0),384);
+                add(line,v,51,51,0); gap(line,6);
+            }
+            add(line,new Space(this),0,1,1);
+            line.addView(action(s(review),false,()->duplicates(groups,copies)));
+            hero.addView(line);
+        }
+        title(panel,s(manage));
+        row(panel,screens,s(count,shots),()->select(s(screens),i->!i.hidden && i.screenshot));
+        row(panel,big,size(videoSize),()->select(s(big),i->!i.hidden && i.video));
+        row(panel,hidden,s(count,archived),()->select(s(hidden),i->i.hidden));
+        title(panel,s(ai));
+        panel.addView(text(s(aihint),14,MUTED,false)); gap(panel,12);
+        row(panel,configure,prefs.getString("model",""),this::configure);
+        row(panel,batch,"",this::batch);
+        row(panel,result,s(count,captions),()->select(s(result),i->!i.hidden && !i.caption.isEmpty()));
+        gap(panel,16);
+    }
+
+    private void duplicates(List<List<Item>> groups,List<Item> copies) {
+        LinearLayout outer=box(false);
+        pad(outer,18,14);
+        ListView list=new ListView(this);
+        list.setDivider(null);
+        list.setAdapter(new BaseAdapter() {
+            public int getCount(){ return groups.size(); }
+            public List<Item> getItem(int p){ return groups.get(p); }
+            public long getItemId(int p){return p;}
+            public View getView(int pos,View reuse,ViewGroup parent) {
+                List<Item> g=getItem(pos);
+                LinearLayout line=box(true); pad(line,0,9);
+                ImageView pic=new ImageView(MainActivity.this);
+                pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                shape(pic,LIGHT,12); thumb(pic,g.get(0),384);
+                add(line,pic,64,64,0); gap(line,12);
+                LinearLayout name=box(false);
+                name.addView(text(s(groupcount,g.size()),16,INK,true));
+                TextView info=text(size(g.get(0).bytes)+"  ·  "+g.get(0).name,13,MUTED,false);
+                info.setSingleLine(); info.setEllipsize(TextUtils.TruncateAt.END);
+                name.addView(info); add(line,name,0,WRAP,1);
+                line.addView(text(" ›",20,GREEN,true));
+                return line;
+            }
+        });
+        add(outer,list,BOTH,Math.min(310,groups.size()*86),0);
+        outer.addView(text(s(foldhelp),14,MUTED,false));
+        AlertDialog d=new AlertDialog.Builder(this).setTitle(review).setView(outer).setNegativeButton(cancel,null)
+            .setPositiveButton(fold,(a,b)->{
+                for(Item i:copies) {i.hidden=true; db.save(i,"hidden","1");}
+                render(); toast(s(folded,copies.size()));
+            }).create();
+        list.setOnItemClickListener((a,v,pos,id)->{
+            d.dismiss(); String hash=groups.get(pos).get(0).hash;
+            select(s(same),i->!i.hidden && hash.equals(i.hash));
+        });
+        d.show();
+    }
+
+    private void open(Item i) {
+        try {
+            Intent view=new Intent(Intent.ACTION_VIEW).setDataAndType(i.uri,getContentResolver().getType(i.uri));
+            startActivity(view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+        } catch(Exception e) { toast(s(unavailable)); }
+    }
+    private void detail(Item i) {
+        LinearLayout panel=box(false);
+        ScrollView scroll=new ScrollView(this); scroll.addView(panel);
+        pad(panel,16,16);
+        ImageView pic=new ImageView(this);
+        pic.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        shape(pic,LIGHT,14); add(panel,pic,BOTH,245,0); thumb(pic,i,1024);
+        pic.setOnClickListener(v->open(i));
+        gap(panel,12);
+        panel.addView(text(i.name,16,INK,true));
+        panel.addView(text(i.day+"  ·  "+size(i.bytes)+"  ·  "+i.folder,13,MUTED,false));
+        gap(panel,10);
+        panel.addView(text(i.labels==null?s(pending):i.labels.isEmpty()?s(unknown):i.labels,15,GREEN,true));
+        if(i.video) panel.addView(text(s(vid_note),12,MUTED,false));
+        if(!i.note.isEmpty()) panel.addView(text(i.note,15,GREEN,false));
+        if(!i.caption.isEmpty()) panel.addView(text(i.caption,15,INK,false));
+        gap(panel,15);
+        LinearLayout row=box(true); panel.addView(row);
+        add(row,action(s(i.video?play:open),true,()->open(i)),0,WRAP,1);
+        gap(row,8);
+        add(row,action(s(i.favorite?unstar:star),false,()->{
+            i.favorite=!i.favorite; db.save(i,"favorite",i.favorite?"1":"0"); preview.dismiss(); render();
+        }),0,WRAP,1);
+        gap(panel,8);
+        LinearLayout extra=box(true); panel.addView(extra);
+        add(extra,action(s(note),false,()->edit(i)),0,WRAP,1); gap(extra,8);
+        add(extra,action(s(i.hidden?restore:hide),false,()->{
+            i.hidden=!i.hidden; db.save(i,"hidden",i.hidden?"1":"0"); preview.dismiss(); render();
+        }),0,WRAP,1);
+        gap(panel,8);
+        panel.addView(action(s(single),false,()->{
+            if(vision==null) {configure(); return;}
+            confirm(Collections.singletonList(i));
+        }));
+        preview=new AlertDialog.Builder(this).setView(scroll).setNegativeButton(dismiss,null).show();
+    }
+
+    private EditText field(LinearLayout form,String hint,String value) {
+        EditText input=new EditText(this);
+        input.setSingleLine(true); input.setHint(hint); input.setText(value); input.setTextSize(15);
+        input.setTextColor(INK); input.setHintTextColor(MUTED);
+        add(form,input,BOTH,56,0);
+        return input;
+    }
+    private void edit(Item i) {
+        LinearLayout form=box(false); pad(form,20,12);
+        EditText val=field(form,s(taghint),i.note);
+        new AlertDialog.Builder(this).setTitle(note).setView(form).setNegativeButton(cancel,null)
+            .setPositiveButton(save,(d,w)->{
+                i.note=val.getText().toString().trim();
+                db.save(i,"note",i.note);
+                preview.dismiss(); render(); detail(i);
+            }).show();
+    }
+
+    private void configure() {
+        LinearLayout form=box(false); pad(form,20,12);
+        form.addView(text(s(connect),14,MUTED,false));
+        EditText url=field(form,s(endpoint),prefs.getString("url",""));
+        url.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+        EditText modelName=field(form,s(model),prefs.getString("model",""));
+        EditText token=field(form,s(apikey),"");
+        token.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        token.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        token.setSaveEnabled(false);
+        ScrollView scroll=new ScrollView(this); scroll.addView(form);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(configure).setView(scroll)
+            .setPositiveButton(save,null).setNegativeButton(cancel,null)
+            .setNeutralButton(clear,(a,b)->{
+                prefs.edit().remove("url").remove("model").apply(); vision=null; render();
+            }).show();
+        dialog.getButton(-1).setOnClickListener(v->{
+            String base=url.getText().toString().trim(), name=modelName.getText().toString().trim();
+            try {
+                vision=new Vision(base,name,token.getText().toString());
+                prefs.edit().putString("url",base).putString("model",name).apply();
+                dialog.dismiss(); render();
+            } catch(Exception e) { url.setError(s(invalid)); }
+        });
+    }
+    private void batch() {
+        if(remote) {toast(remoteProgress);return;}
+        if(vision==null){configure();return;}
+        List<Item> list=new ArrayList<>();
+        for(Item i:items) if(!i.hidden && i.caption.isEmpty()) list.add(i);
+        if(list.isEmpty()){toast(s(no_pending));return;}
+        int n=list.size();
+        if(n<=10){confirm(list);return;}
+        String[] choices=n<=50?new String[]{s(recent,10),s(remaining,n)}:
+            new String[]{s(recent,10),s(recent,50),s(remaining,n)};
+        new AlertDialog.Builder(this).setTitle(batch).setItems(choices,(d,k)->
+            confirm(new ArrayList<>(list.subList(0,k==choices.length-1?n:k==0?10:50)))).show();
+    }
+    private void confirm(List<Item> list) {
+        if(remote){toast(remoteProgress);return;}
+        Vision client=vision;
+        new AlertDialog.Builder(this).setTitle(confirm)
+            .setMessage(s(notice,client.endpoint.toString(),list.size(),client.model))
+            .setNegativeButton(cancel,null).setPositiveButton(send,(a,b)->{
+                if(preview!=null) preview.dismiss();
+                remote=true; stop=false;
+                remoteProgress=s(api_progress,0,list.size()); status.setText(remoteProgress);
+                requests.execute(()->describe(client,list));
+            }).show();
+    }
+    private void describe(Vision client,List<Item> list) {
+        int count=0;
+        String error=null;
+        for(Item i:list) {
+            if(stop || !active) break;
+            try {
+                List<Bitmap> frames=db.frames(i,640);
+                if(stop || !active) break;
+                String value=client.describe(frames);
+                db.save(i,"caption",value); i.caption=value;
+                int n=++count;
+                runOnUiThread(()->{
+                    for(Item current:items) if(current.key.equals(i.key)) current.caption=value;
+                    remoteProgress=s(api_progress,n,list.size());
+                    if(!stop) status.setText(remoteProgress);
+                });
+            } catch(Exception ex) {
+                error=s(api_error);
+                if(String.valueOf(ex.getMessage()).matches("HTTP [0-9]{3}")) error+=" "+ex.getMessage();
+                break;
+            }
+        }
+        boolean success=count==1 && list.size()==1;
+        String msg=error==null?s(complete,count):error;
+        runOnUiThread(()->{
+            remote=false;
+            if(!active) return;
+            render(); toast(msg);
+            if(success && !stop && items.contains(list.get(0))) detail(list.get(0));
+        });
+    }
+}
+
