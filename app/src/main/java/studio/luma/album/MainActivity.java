@@ -31,6 +31,7 @@ public class MainActivity extends Screen {
     };
     Library db;
     SharedPreferences prefs;
+    private AppUpdates updates;
     LinearLayout root,body;
     Curator curator;
     Playback playback;
@@ -66,6 +67,7 @@ public class MainActivity extends Screen {
         super.onCreate(state);
         db=new Library(this);
         prefs=getSharedPreferences("options",MODE_PRIVATE);
+        updates=new AppUpdates(this);
         orbit=prefs.getBoolean("orbit",false);
         if(orbit) {
             setTheme(R.style.Orbit);
@@ -112,6 +114,7 @@ public class MainActivity extends Screen {
         super.onResume();
         active=true;
         load();
+        updates.resume();
     }
     @Override protected void onStop() {
         assistant.orbit.stopVoice();
@@ -123,6 +126,7 @@ public class MainActivity extends Screen {
     }
     @Override protected void onDestroy() {
         generation++;
+        updates.close();
         jobs.shutdownNow(); images.shutdownNow(); requests.shutdownNow();
         super.onDestroy();
     }
@@ -193,7 +197,8 @@ public class MainActivity extends Screen {
             link.setOnClickListener(x->settings());
             add(actions,link,WRAP,WRAP,0);
         }
-        gap(panel,24);
+        add(actions,action(s(check_updates),false,updates::check),WRAP,46,0);
+        gap(panel,12);
     }
     @Override public void onRequestPermissionsResult(int id,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(id,permissions,results);
@@ -488,7 +493,7 @@ public class MainActivity extends Screen {
             pop.getMenu().add(0,assistant_name,0,assistant_name);
             pop.getMenu().add(0,tidy,0,tidy);
         }
-        for(int res:new int[]{refresh,access,settings,configure})
+        for(int res:new int[]{refresh,access,settings,configure,check_updates})
             pop.getMenu().add(0,res,0,res);
         pop.setOnMenuItemClickListener(m->{
             int id=m.getItemId();
@@ -506,6 +511,7 @@ public class MainActivity extends Screen {
             if(id==access) permission();
             if(id==settings) settings();
             if(id==configure) configure();
+            if(id==check_updates) updates.check();
             return true;
         });
         pop.show();

@@ -3,6 +3,8 @@ package studio.luma.album;
 import android.app.*;
 import android.content.*;
 import android.os.Bundle;
+import java.io.*;
+import org.json.*;
 import java.time.*;
 import java.util.*;
 import studio.luma.album.Library.Item;
@@ -26,6 +28,34 @@ public final class GalleryChecks extends Instrumentation {
         i.analysis.score=score;i.analysis.signature=signature;
         return i;
     }
+    private void checkUpdates() throws Exception {
+        String hash="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        JSONObject json=new JSONObject().put("versionCode",4).put("versionName","0.4.0")
+            .put("sha256",hash).put("size",3).put("notes","Test");
+        UpdateFeed.Release update=UpdateFeed.parse(json.toString());
+        expect(update.newerThan(3) && !update.newerThan(4) && !update.newerThan(5),"Only upgrade");
+        expect(update.path().equals("/releases/Luma-0.4.0-release.apk"),"Same-origin APK path");
+        ByteArrayOutputStream output=new ByteArrayOutputStream();
+        UpdateFeed.copyVerified(new ByteArrayInputStream(new byte[]{97,98,99}),output,update,p->{});
+        expect(output.size()==3,"Verified APK stream");
+        for(String bad:new String[]{"ab","bad","abcd"}) {
+            try {
+                UpdateFeed.copyVerified(new ByteArrayInputStream(bad.getBytes("UTF-8")),output,update,p->{});
+                throw new AssertionError("Accepted invalid bytes");
+            } catch(SecurityException expected) {checks++;}
+        }
+        for(String key:new String[]{"versionCode","versionName","size","sha256"}) {
+            JSONObject broken=new JSONObject(json.toString()).put(key,"../invalid");
+            try {
+                UpdateFeed.parse(broken.toString());
+                throw new AssertionError("Accepted invalid "+key);
+            } catch(JSONException | NumberFormatException expected) {checks++;}
+        }
+        try {
+            UpdateFeed.verifyPackage(getTargetContext(),new File(getTargetContext().getPackageCodePath()),update);
+            throw new AssertionError("Accepted existing package as an upgrade");
+        } catch(SecurityException expected) {checks++;}
+    }
     @Override public void onCreate(Bundle args) {super.onCreate(args);start();}
     @Override public void onStart() {
         Bundle report=new Bundle();
@@ -33,6 +63,7 @@ public final class GalleryChecks extends Instrumentation {
         SharedPreferences prefs=context.getSharedPreferences("isolated-checks",Context.MODE_PRIVATE);
         prefs.edit().clear().commit();
         try {
+            checkUpdates();
             LocalDateTime d=LocalDate.of(LocalDate.now().getYear()-1,7,18).atTime(12,0);
             Item hidden=item("hidden",d.plusSeconds(8),fixture("beach"),98,0);hidden.hidden=true;
             Item best=item("best",d.plusSeconds(2),fixture("beach"),93,0);

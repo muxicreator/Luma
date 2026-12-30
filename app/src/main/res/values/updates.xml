@@ -1,0 +1,21 @@
+<resources>
+    <string name="check_updates">\u68c0\u67e5\u66f4\u65b0</string>
+    <string name="update_checking">\u6b63\u5728\u68c0\u67e5\u66f4\u65b0\u2026</string>
+    <string name="update_current">\u5f53\u524d\u5df2\u662f\u6700\u65b0\u7248\u672c %1$s</string>
+    <string name="update_failed">\u65e0\u6cd5\u68c0\u67e5\u66f4\u65b0\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5</string>
+    <string name="update_available">\u53d1\u73b0\u65b0\u7248\u672c %1$s</string>
+    <string name="update_info">\u5f53\u524d\u7248\u672c %1$s\u3000\u00b7\u3000\u5b89\u88c5\u5305 %2$s</string>
+    <string name="update_download">\u4e0b\u8f7d\u66f4\u65b0</string>
+    <string name="update_later">\u7a0d\u540e\u518d\u8bf4</string>
+    <string name="update_skip">\u8df3\u8fc7\u6b64\u7248\u672c</string>
+    <string name="update_progress">\u6b63\u5728\u4e0b\u8f7d %1$s</string>
+    <string name="update_verify">\u6b63\u5728\u9a8c\u8bc1\u5b89\u88c5\u5305\u2026</string>
+    <string name="update_bad">\u5b89\u88c5\u5305\u6821\u9a8c\u5931\u8d25\uff0c\u5df2\u53d6\u6d88\u5b89\u88c5</string>
+    <string name="update_download_failed">\u4e0b\u8f7d\u5931\u8d25\uff0c\u8bf7\u68c0\u67e5\u7f51\u7edc\u548c\u5b58\u50a8\u7a7a\u95f4</string>
+    <string name="update_ready">%1$s \u5df2\u4e0b\u8f7d</string>
+    <string name="update_install">\u5b89\u88c5</string>
+    <string name="update_allow">\u8bf7\u5141\u8bb8\u6b64\u5e94\u7528\u5b89\u88c5\u66f4\u65b0\uff0c\u8fd4\u56de\u540e\u7ee7\u7eed\u3002</string>
+    <string name="update_settings">\u524d\u5f80\u8bbe\u7f6e</string>
+    <string name="update_install_failed">\u65e0\u6cd5\u542f\u52a8\u5b89\u88c5\uff0c\u8bf7\u91cd\u65b0\u68c0\u67e5\u66f4\u65b0</string>
+    <string name="update_retry">\u91cd\u8bd5</string>
+</resources>
