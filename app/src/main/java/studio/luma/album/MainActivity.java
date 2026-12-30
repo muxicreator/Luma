@@ -222,7 +222,7 @@ public class MainActivity extends Screen {
                 for(Item i:list) {
                     if(ticket!=generation || paused) break;
                     if(i.analysis!=null) continue;
-                    if(processed%5==0) update(ticket,s(analyzing,processed,list.size()),false);
+                    if(processed%10==0 || processed==list.size()-1) update(ticket,s(analyzing,processed,list.size()),false);
                     try {
                         String existing=cache.get(i.hash);
                         Analysis result=existing==null?engine.inspect(i):Analysis.decode(existing);

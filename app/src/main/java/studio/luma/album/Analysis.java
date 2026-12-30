@@ -105,7 +105,8 @@ final class Analysis {
                 opts.setIntraOpNumThreads(2);
                 opts.setInterOpNumThreads(1);
                 opts.setLoggerId("album");
-                byte[] data=new byte[9896933];
+                // AssetInputStream reports the remaining uncompressed asset length.
+                byte[] data=new byte[in.available()];
                 new DataInputStream(in).readFully(data);
                 session=env.createSession(data,opts);
             }

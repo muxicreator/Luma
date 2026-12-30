@@ -26,8 +26,11 @@ final class Playback {
         dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar);
         LinearLayout root=a.box(false);
         root.setBackgroundColor(0xff0b211f);
-        root.setFitsSystemWindows(true);
-        a.pad(root,16,24);
+        FrameLayout safe=new FrameLayout(a);
+        safe.setFitsSystemWindows(true);
+        safe.setBackgroundColor(0xff0b211f);
+        safe.addView(root,new FrameLayout.LayoutParams(BOTH,BOTH));
+        a.pad(root,16,12);
         LinearLayout top=a.box(true);
         a.add(top,a.text(title,19,WHITE,true),0,WRAP,1);
         top.addView(a.action(a.s(dismiss),false,dialog::dismiss));
@@ -45,7 +48,8 @@ final class Playback {
         a.gap(bar,8);
         a.add(bar,a.action(a.s(next),false,()->show(index+1)),0,WRAP,1);
         root.addView(bar);
-        dialog.setContentView(root);
+        dialog.setContentView(safe);
+        dialog.getWindow().getDecorView().setSystemUiVisibility(0);
         dialog.setOnDismissListener(d->{clear(); if(a.playback==this)a.playback=null;});
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
