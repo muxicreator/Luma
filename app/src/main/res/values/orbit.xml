@@ -74,4 +74,19 @@
     <string name="refine_scope">\u8fd9\u4e9b</string>
     <string name="filter_best_scope">\u8fd9\u4e9b\u4e2d\uff0c\u7cbe\u90096\u5f20</string>
     <string name="album_ok">\u5df2\u521b\u5efa\u300c%1$s\u300d\u76f8\u518c</string>
+    <string name="soft_photos">\u7591\u4f3c\u6a21\u7cca</string>
+    <string name="soft_tip">\u8fd9\u4e9b\u7167\u7247\u7ec6\u8282\u8f83\u5c11\uff0c\u4e5f\u53ef\u80fd\u662f\u7eaf\u8272\u6216\u6d45\u666f\u6df1\u753b\u9762\u3002\u70b9\u5f00\u67e5\u770b\u540e\u518d\u9009\u62e9\u3002</string>
+    <string name="dupe_tip">\u76f8\u540c\u6587\u4ef6\u4fdd\u7559\u5de6\u4fa7\u4e00\u4efd\uff0c\u53ef\u53d6\u6d88\u52fe\u9009\u60f3\u4fdd\u7559\u7684\u526f\u672c\u3002</string>
+    <string name="burst_tip">\u5de6\u4fa7\u4e3a\u9996\u9009\u3002\u70b9\u5f00\u5bf9\u6bd4\uff0c\u518d\u52fe\u9009\u8981\u6536\u8d77\u7684\u7167\u7247\u3002</string>
+    <string name="keep_item">\u4fdd\u7559</string>
+    <string name="chosen_item">\u9996\u9009</string>
+    <string name="fold_selected">\u6536\u8d77 %1$d \u9879</string>
+    <string name="fold_message">\u5c06 %1$d \u9879\u79fb\u5165\u300c\u5df2\u6536\u8d77\u300d\uff1f\u539f\u4ef6\u7559\u5728\u624b\u673a\u4e0a\uff0c\u53ef\u968f\u65f6\u6062\u590d\u663e\u793a\u3002</string>
+    <string name="no_candidates">\u6682\u65e0\u5efa\u8bae</string>
+    <string name="quality_value">\u6e05\u6670\u5ea6 %1$d</string>
+    <string name="library_state">\u7167\u7247\u5e93</string>
+    <string name="review_title">\u6574\u7406\u5efa\u8bae</string>
+    <string name="review_stale">\u7167\u7247\u5e93\u6709\u53d8\u5316\uff0c\u8bf7\u91cd\u65b0\u67e5\u770b</string>
+    <string name="copy_label">\u526f\u672c</string>
+    <string name="save_fav">\u5df2\u6536\u85cf</string>
 </resources>

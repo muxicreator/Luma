@@ -365,6 +365,7 @@ public class MainActivity extends Screen {
                     List<Item> archived=new ArrayList<>();
                     for(Item i:items) if(i.hidden) archived.add(i);
                     db.setHidden(archived,false);
+                    curator=new Curator(this,prefs,items);
                     go(2);
                 }).show()));
             gap(top,8);
@@ -771,6 +772,21 @@ public class MainActivity extends Screen {
             copies.addAll(g.subList(1,g.size()));
             bytes+=g.get(0).bytes*(g.size()-1);
         }
+        if(orbit) {
+            new OrbitReview(this).show(panel,groups,archived);
+        } else classicReview(panel,groups,copies,bytes);
+        title(panel,s(manage));
+        if(!orbit)row(panel,similar,s(count,curator.bursts.size()),()->{momentTab=3;go(3);});
+        row(panel,screens,s(count,shots),()->select(s(screens),i->!i.hidden && i.screenshot));
+        row(panel,big,size(videoSize),()->select(s(big),i->!i.hidden && i.video));
+        row(panel,hidden,s(count,archived),()->select(s(hidden),i->i.hidden));
+        title(panel,s(ai));
+        row(panel,configure,prefs.getString("model",""),this::configure);
+        row(panel,batch,"",this::batch);
+        row(panel,result,s(count,captions),()->select(s(result),i->!i.hidden && !i.caption.isEmpty()));
+        gap(panel,16);
+    }
+    private void classicReview(LinearLayout panel,List<List<Item>> groups,List<Item> copies,long bytes) {
         LinearLayout hero=box(false);
         pad(hero,0,10);
         panel.addView(hero);
@@ -789,16 +805,6 @@ public class MainActivity extends Screen {
             line.addView(action(s(compare),true,()->duplicates(groups,copies)));
             hero.addView(line);
         }
-        title(panel,s(manage));
-        row(panel,similar,s(count,curator.bursts.size()),()->{momentTab=3;go(3);});
-        row(panel,screens,s(count,shots),()->select(s(screens),i->!i.hidden && i.screenshot));
-        row(panel,big,size(videoSize),()->select(s(big),i->!i.hidden && i.video));
-        row(panel,hidden,s(count,archived),()->select(s(hidden),i->i.hidden));
-        title(panel,s(ai));
-        row(panel,configure,prefs.getString("model",""),this::configure);
-        row(panel,batch,"",this::batch);
-        row(panel,result,s(count,captions),()->select(s(result),i->!i.hidden && !i.caption.isEmpty()));
-        gap(panel,16);
     }
 
     private void duplicates(List<List<Item>> groups,List<Item> copies) {
