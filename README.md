@@ -1,10 +1,10 @@
 # Luma · 拾光相册
 
-**[下载安卓安装包 · Download APK](https://luma.muxicreator.cn/Luma.apk)** · Android 10+ · 79.0 MiB · [Release details and SHA-256](https://luma.muxicreator.cn/latest.json)
+**[下载安卓安装包 · Download APK](https://luma.muxicreator.cn/Luma.apk)** · Android 10+ · [GitHub Releases](https://github.com/muxicreator/Luma/releases/latest) · [Release details and SHA-256](https://luma.muxicreator.cn/latest.json)
 
 Luma is a local-first Android gallery with a Simplified Chinese interface. It groups photos by people and events, picks highlights from bursts and plays short recaps with photos and video clips. A conversational assistant can find items, add tags and undo its most recent edit.
 
-**Android 10+** · **Version 0.3.0** · [Build from source](#build) · [Run the checks](#verification) · [Apache-2.0](LICENSE)
+**Android 10+** · [Build from source](#build) · [Run the checks](#verification) · [Publish a release](deploy/README.md) · [Apache-2.0](LICENSE)
 
 The gallery reads files in place. It never renames, moves or deletes originals. Classification, face grouping, duplicate checks and common Chinese commands work without a server, account or API key. External captioning and query rewriting are optional.
 
@@ -14,7 +14,7 @@ Download the APK above and open it on your Android device. Choose the photos and
 
 ### Updates
 
-If you have 0.2.0 or earlier, open the [signed 0.3.0 installer](https://luma.muxicreator.cn/releases/Luma-0.3.0-release.apk) once and choose Update. Keep the existing installation to preserve the gallery index and settings.
+If you have 0.2.0 or earlier, open the [latest signed installer](https://luma.muxicreator.cn/Luma.apk) once and choose Update. Keep the existing installation to preserve the gallery index and settings.
 
 Starting with 0.3.0, opening the app checks for updates at most once per 24 hours. You can also check from the welcome screen, the gallery overflow menu or the Orbit profile menu. Manual checks include skipped versions. A failed background check stays silent. Checks fetch a public JSON file over HTTPS without sending media or gallery data.
 

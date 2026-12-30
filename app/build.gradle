@@ -6,6 +6,10 @@ android {
     packaging {
         jniLibs.useLegacyPackaging = true
     }
+    // Official releases retain the original local signing identity for in-place upgrades.
+    if (providers.gradleProperty('lumaSign').isPresent()) {
+        buildTypes.release.signingConfig = signingConfigs.debug
+    }
     defaultConfig {
         applicationId 'studio.luma.album'
         minSdk 29

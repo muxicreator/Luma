@@ -19,3 +19,4 @@ local.properties
 keystore.properties
 signing.properties
 captures/
+__pycache__/
