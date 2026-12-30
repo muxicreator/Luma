@@ -1,4 +1,5 @@
 <resources>
+    <string name="analyzing">选片与人物分组  %1$d / %2$d  ·  点按暂停</string>
     <string name="compare">查看分组</string>
     <string name="title">拾光</string>
     <string name="gallery">照片</string>

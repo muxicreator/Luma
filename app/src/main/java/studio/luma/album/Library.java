@@ -24,6 +24,7 @@ final class Library extends SQLiteOpenHelper {
         String key, name, folder, month, day;
         long bytes, duration, taken;
         boolean video, hidden, favorite, screenshot;
+        volatile Analysis analysis;
         volatile String labels, hash, caption = "", note = "";
         String corpus() {
             return (name+" "+folder+" "+month+" "+day+" "+(labels==null?"":labels)+" "+caption+" "+note)
@@ -38,15 +39,18 @@ final class Library extends SQLiteOpenHelper {
     final Context app;
     final String[] names;
     Library(Context context) {
-        super(context.getApplicationContext(), "album.db", null, 1);
+        super(context.getApplicationContext(), "album.db", null, 2);
         app = context.getApplicationContext();
         names = app.getResources().getStringArray(R.array.labels);
         setWriteAheadLoggingEnabled(true);
     }
     public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE items (id TEXT PRIMARY KEY, labels TEXT, hash TEXT, caption TEXT DEFAULT '', note TEXT DEFAULT '', hidden INTEGER DEFAULT 0, favorite INTEGER DEFAULT 0)");
+        onUpgrade(db,1,2);
     }
-    public void onUpgrade(SQLiteDatabase db,int from,int to) {}
+    public void onUpgrade(SQLiteDatabase db,int from,int to) {
+        if(from<2) db.execSQL("ALTER TABLE items ADD COLUMN analysis TEXT");
+    }
 
     void save(Item i, String column, String value) {
         SQLiteDatabase db = getWritableDatabase();
@@ -71,7 +75,7 @@ final class Library extends SQLiteOpenHelper {
         list.sort(Comparator.comparingLong((Item i)->i.taken).reversed().thenComparing(i->i.name));
         Map<String,Item> current = new HashMap<>();
         for (Item i : list) current.put(i.key,i);
-        try (Cursor c = getReadableDatabase().rawQuery("SELECT id,labels,hash,caption,note,hidden,favorite FROM items",null)) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT id,labels,hash,caption,note,hidden,favorite,analysis FROM items",null)) {
             while (c.moveToNext()) {
                 Item i = current.get(c.getString(0));
                 if (i == null) continue;
@@ -81,6 +85,7 @@ final class Library extends SQLiteOpenHelper {
                 i.note = c.getString(4);
                 i.hidden = c.getInt(5)!=0;
                 i.favorite = c.getInt(6)!=0;
+                i.analysis=Analysis.decode(c.getString(7));
             }
         }
         return list;

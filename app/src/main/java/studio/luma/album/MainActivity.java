@@ -205,12 +205,37 @@ public class MainActivity extends Screen {
                 }
             } catch(Exception ignored) {}
         }
-        update(ticket,paused?s(resume):ok==list.size()?s(done,ok,list.size()):s(failed,list.size()-ok),true);
+        if(!paused && ticket==generation && list.stream().anyMatch(i->i.analysis==null)) {
+            Map<String,String> cache=new HashMap<>();
+            int processed=0;
+            for(Item i:list) if(i.analysis!=null) {
+                processed++;
+                if(i.hash!=null) cache.put(i.hash,i.analysis.encode());
+            }
+            try(Analysis.Engine engine=new Analysis.Engine(db,list)) {
+                for(Item i:list) {
+                    if(ticket!=generation || paused) break;
+                    if(i.analysis!=null) continue;
+                    if(processed%5==0 || cache.isEmpty()) update(ticket,s(analyzing,processed,list.size()),false);
+                    try {
+                        String existing=cache.get(i.hash);
+                        Analysis result=existing==null?engine.inspect(i):Analysis.decode(existing);
+                        String data=result.encode();
+                        db.save(i,"analysis",data);
+                        i.analysis=result;
+                        if(i.hash!=null) cache.put(i.hash,data);
+                        processed++;
+                    } catch(Exception e) { android.util.Log.w("Luma","Analysis skipped",e); }
+                }
+            } catch(Exception | LinkageError e) { android.util.Log.w("Luma","Model unavailable",e); }
+        }
+        long missing=list.stream().filter(i->i.labels==null || i.analysis==null).count();
+        update(ticket,paused?s(resume):missing==0?s(done,ok,list.size()):s(failed,missing),true);
     }
     private void update(int ticket,String message,boolean finish) {
         runOnUiThread(()->{
             if (ticket!=generation || (paused && !finish)) return;
-            progress=message; indexing=!finish; retryIndex=finish && items.stream().anyMatch(i->i.labels==null);
+            progress=message; indexing=!finish; retryIndex=finish && items.stream().anyMatch(i->i.labels==null || i.analysis==null);
             if(!remote) status.setText(message);
             if(finish && !remote) {
                 if(page==1 && selection==null) render();
