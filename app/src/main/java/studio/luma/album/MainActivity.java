@@ -108,6 +108,7 @@ public class MainActivity extends Screen {
         load();
     }
     @Override protected void onStop() {
+        assistant.orbit.stopVoice();
         if(playback!=null) playback.dialog.dismiss();
         active=false;
         stop=true;
@@ -128,15 +129,19 @@ public class MainActivity extends Screen {
             return;
         }
         if(searching) { endSearch(); return; }
+        if(orbit && page==4 && selection==null && assistant.conversation()) {
+            assistant.invalidate();navigate();return;
+        }
         if (selection!=null) { selection=null; match=null; keyword=""; navigate(); }
         else if (page!=(orbit?4:0) || filter!=0 || !keyword.isEmpty()) go(orbit?4:0);
         else moveTaskToBack(true);
     }
     void go(int p) {
+        assistant.orbit.stopVoice();
         page=p; selection=null; match=null; filter=0; keyword=""; searching=false; navigate();
     }
     private boolean allowed(String p) { return checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED; }
-    private void permission() {
+    void permission() {
         int api=Build.VERSION.SDK_INT;
         String[] options=api>=34?new String[]{READ_MEDIA_IMAGES,READ_MEDIA_VIDEO,READ_MEDIA_VISUAL_USER_SELECTED}
             :api>=33?new String[]{READ_MEDIA_IMAGES,READ_MEDIA_VIDEO}:new String[]{READ_EXTERNAL_STORAGE};
@@ -186,6 +191,11 @@ public class MainActivity extends Screen {
     }
     @Override public void onRequestPermissionsResult(int id,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(id,permissions,results);
+        if(id==VoiceInput.PERMISSION) {
+            if(allowed(RECORD_AUDIO))assistant.orbit.startVoice();
+            else toast(s(voice_denied));
+            return;
+        }
         prefs.edit().putBoolean("asked",true).apply();
     }
     private void load() {
@@ -303,6 +313,8 @@ public class MainActivity extends Screen {
                     curator=new Curator(this,prefs,items);
                     if(adapter!=null)adapter.refresh();
                     if(home!=null)home.refresh(false);
+                    if(orbit && selection==null && page==4)assistant.orbit.updateSuggestions();
+                    if(orbit && selection==null && page==2)layoutPage();
                 }
             }
         });
@@ -327,7 +339,7 @@ public class MainActivity extends Screen {
         curator=new Curator(this,prefs,items);
         layoutPage();
     }
-    private void layoutPage() {
+    void layoutPage() {
         if(!ready) return;
         if(home!=null) galleryState=home.save();
         home=null;
@@ -374,7 +386,8 @@ public class MainActivity extends Screen {
         if(orbit && page==4 && selection==null) {
             top.removeAllViews();
             top.setPadding(dp(21),dp(8),dp(16),dp(4));
-            add(top,icon(R.drawable.ic_orbit,ice,26),26,28,0);
+            if(assistant.conversation())add(top,button(R.drawable.ic_back,back,ink,this::back),38,40,0);
+            else add(top,icon(R.drawable.ic_orbit,ice,26),26,28,0);
             gap(top,8);
             TextView brand=text(s(app_name),21,ink,false);
             brand.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
@@ -382,7 +395,10 @@ public class MainActivity extends Screen {
             FrameLayout avatar=new FrameLayout(this);
             shape(avatar,tint,22);
             avatar.setContentDescription(s(profile));
-            avatar.addView(icon(R.drawable.ic_user,accent,22));
+            String portrait=prefs.getString("avatar","");
+            Item person=items.stream().filter(i->!i.hidden && i.key.equals(portrait)).findFirst().orElse(null);
+            if(person==null)avatar.addView(icon(R.drawable.ic_user,accent,22));
+            else avatar.addView(assistant.orbit.picture(person,18,192));
             click(avatar,()->menu(avatar));
             add(top,avatar,36,36,0);
         }
@@ -410,6 +426,7 @@ public class MainActivity extends Screen {
         LinearLayout nav=box(true);
         nav.setBackgroundColor(canvasColor);
         add(root,nav,BOTH,orbit?62:68,0);
+        if(orbit && page==4 && (assistant.conversation() || selection!=null))nav.setVisibility(View.GONE);
         for(int pos:orbit?new int[]{0,1,4,3,2}:new int[]{0,1,3,4,2}) {
             final int which=pos;
             boolean on=page==pos;
@@ -448,6 +465,10 @@ public class MainActivity extends Screen {
     private void menu(View anchor) {
         PopupMenu pop=new PopupMenu(this,anchor);
         pop.getMenu().add(0,appearance,0,appearance);
+        if(orbit && page==4 && selection==null) {
+            pop.getMenu().add(0,avatar_change,0,avatar_change);
+            pop.getMenu().add(0,external_chat,0,external_chat);
+        }
         if(home!=null) {
             pop.getMenu().add(0,density,0,density);
             pop.getMenu().add(0,moments,0,moments);
@@ -459,6 +480,11 @@ public class MainActivity extends Screen {
         pop.setOnMenuItemClickListener(m->{
             int id=m.getItemId();
             if(id==appearance)chooseTheme();
+            if(id==avatar_change)assistant.orbit.pick(avatar_change,i->{
+                prefs.edit().putString("avatar",i.key).apply();
+                layoutPage();
+            });
+            if(id==external_chat)assistant.external();
             if(id==density && home!=null)home.resize(columns==3?4:3,0);
             if(id==moments)go(3);
             if(id==assistant_name)go(4);

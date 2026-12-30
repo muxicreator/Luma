@@ -18,6 +18,12 @@ final class Request {
     LocalDate from,to;
     boolean prior,shots,photos,videos,pick,burst,big,favorites,faces,many;
     String tag="";
+    Request(Context context,Curator c,String prompt,List<Item> matches,boolean highlights) {
+        this.context=context; curator=c; raw=prompt;
+        action=op_show;pick=highlights;
+        result.addAll(matches);
+        if(result.isEmpty())failure=no_match;
+    }
     Request(Context context,Curator c,String input,List<Item> last) {
         this.context=context; curator=c;
         raw=input.trim().toLowerCase(Locale.ROOT);

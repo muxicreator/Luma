@@ -14,7 +14,7 @@ final class OrbitView extends View {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path=new Path();
     private final float[] dust=new float[1500];
-    private final Shader glow=new RadialGradient(0,0,122,
+    private final Shader glow=new RadialGradient(0,0,96,
         new int[]{0x142d7dd9,0x30468fe2,0x112866aa,0x002866aa},new float[]{0,.44f,.68f,1},Shader.TileMode.CLAMP);
     private final Shader silk=new LinearGradient(-56,-45,49,60,
         new int[]{0xff62aafa,0xffd5faff,0xff5faaff,0xff96deff,0xffebffff},
@@ -52,7 +52,7 @@ final class OrbitView extends View {
         c.scale(scale,scale);
         paint.setStyle(Paint.Style.FILL);
         paint.setShader(glow);paint.setAlpha(255);
-        c.drawCircle(0,0,122,paint);
+        c.drawCircle(0,0,96,paint);
         c.rotate((float)(phase*14));
         paint.setShader(silk);
         paint.setStyle(Paint.Style.STROKE);
@@ -62,7 +62,7 @@ final class OrbitView extends View {
             width[j]=12*sin(1.5*t+phase*.58)+4*cos(2.5*t-phase);
         }
         // The half twist connects opposite strands at the seam.
-        for(int n=0;n<=32;n++) {
+        for(int n=0;n<=16;n++) {
             double f=n/16.0-1;
             path.rewind();
             for(int k=0;k<=x.length*2;k++) {
@@ -72,18 +72,18 @@ final class OrbitView extends View {
                 float px=(float)(x[j]*r),py=(float)(y[j]*r);
                 if(k==0)path.moveTo(px,py);else path.lineTo(px,py);
             }
-            if(n%8==0){
-                paint.setAlpha(13);paint.setStrokeWidth(5);
+            if(n%4==0){
+                paint.setAlpha(18);paint.setStrokeWidth(4);
                 c.drawPath(path,paint);
             }
-            paint.setAlpha(n%8==0?182:70);paint.setStrokeWidth(n%8==0?.76f:.38f);
+            paint.setAlpha(n%8==0?225:126);paint.setStrokeWidth(n%8==0?.82f:.42f);
             c.drawPath(path,paint);
         }
         paint.setShader(null);paint.setColor(0xffbfe9ff);paint.setStyle(Paint.Style.FILL);
         for(int i=0;i<dust.length;i+=3) {
             float t=dust[i],d=dust[i+1],z=dust[i+2];
             double angle=t*2*PI+phase*(.3+z*.18);
-            double r=i%4==0?18+d*90:55+(d-.5)*34+8*sin(angle*2+phase);
+            double r=i%4==0?18+d*74:55+(d-.5)*34+8*sin(angle*2+phase);
             paint.setAlpha((int)((.55+.45*sin(phase*3+t*46))*(60+190*z)));
             c.drawCircle((float)(cos(angle)*r),(float)(sin(angle)*r),.25f+.75f*z*z,paint);
         }

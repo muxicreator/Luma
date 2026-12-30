@@ -21,11 +21,15 @@ final class Assistant {
     private Request request;
     private LinearLayout stream;
     private ScrollView scroll;
-    private EditText input;
+    EditText input;
+    final OrbitAssistant orbit;
     private boolean pending;
     private int token;
-    Assistant(MainActivity a){this.a=a;}
+    Assistant(MainActivity a){this.a=a;orbit=new OrbitAssistant(a,this);}
+    boolean conversation(){return !history.isEmpty();}
+    boolean canUndo(){return !before.isEmpty();}
     void invalidate(){
+        orbit.clear();
         token++; pending=false; request=null; history.clear();last.clear();before.clear();after.clear();
     }
     void refresh() {
@@ -38,6 +42,10 @@ final class Assistant {
         if(!active.keySet().containsAll(last))invalidate();
     }
     void show(){
+        if(a.orbit) {
+            orbit.show(history,request);
+            return;
+        }
         scroll=new ScrollView(a);
         scroll.setId(android.R.id.list);
         scroll.setVerticalScrollBarEnabled(false);
@@ -148,7 +156,7 @@ final class Assistant {
         else if(r.action!=op_show) actions.addView(a.action(a.s(apply),true,()->confirm(r)));
         stream.addView(actions);
     }
-    private void external(){
+    void external(){
         String value=input.getText().toString().trim();
         if(value.isEmpty()){a.toast(a.s(input_needed));return;}
         if(pending)return;
@@ -157,7 +165,8 @@ final class Assistant {
         new AlertDialog.Builder(a).setMessage(a.s(text_notice,client.endpoint)).setNegativeButton(cancel,null)
             .setPositiveButton(send,(d,w)->{
                 pending=true;int id=++token;
-                a.toast(a.s(thinking));
+                if(a.orbit)orbit.thinking();
+                else a.toast(a.s(thinking));
                 a.requests.execute(()->{
                     String valueOut;
                     try {valueOut=client.interpret(value);} catch(Exception e){valueOut="";}
@@ -165,13 +174,14 @@ final class Assistant {
                     a.runOnUiThread(()->{
                         if(token!=id || a.isDestroyed())return;
                         pending=false;
+                        if(a.orbit)orbit.idle();
                         if(result.isEmpty() || result.length()>240){a.toast(a.s(model_bad));return;}
                         if(a.page==4 && a.selection==null && a.active)send(result,true);
                     });
                 });
             }).show();
     }
-    private void send(String text,boolean model){
+    void send(String text,boolean model){
         if(text.trim().isEmpty()){a.toast(a.s(input_needed));return;}
         token++;pending=false;
         a.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(input.getWindowToken(),0);
@@ -179,7 +189,31 @@ final class Assistant {
         Map<String,Item> active=new HashMap<>();
         for(Item i:a.items)active.put(i.key,i);
         for(String id:last)if(active.containsKey(id))previous.add(active.get(id));
-        Request r=new Request(a,a.curator,text,previous);
+        Curator source=a.curator;
+        if(a.orbit) {
+            int id=token;
+            orbit.thinking();
+            Item reference=orbit.reference();
+            a.images.execute(()->{
+                Request result=reference==null?new Request(a,source,text,previous):orbit.similar(source,reference,text);
+                a.runOnUiThread(()->{
+                    if(id!=token || a.isDestroyed())return;
+                    orbit.idle();
+                    if(!a.active || a.page!=4 || a.selection!=null || a.items!=source.all)return;
+                    orbit.finish();
+                    receive(reference==null?text:result.raw,model,active,result);
+                });
+            });
+            return;
+        }
+        receive(text,model,active,new Request(a,source,text,previous));
+    }
+    void present(String title,List<Item> group,boolean highlights) {
+        token++;pending=false;
+        orbit.finish();
+        receive(title,false,Collections.emptyMap(),new Request(a,a.curator,title,group,highlights));
+    }
+    private void receive(String text,boolean model,Map<String,Item> active,Request r) {
         request=null;
         history.add(text);
         if(model && r.action!=op_show && r.action!=play_story)history.add(a.s(model_bad));
@@ -193,13 +227,22 @@ final class Assistant {
             history.add(msg);
         }
         if(history.size()>24)history.subList(0,2).clear();
-        a.render();
+        if(a.orbit && r.action!=undo)a.layoutPage();
+        else a.render();
     }
     private String label(Request r) {return r.action==op_tag?a.s(tag_action,r.tag):a.s(r.action);}
-    private void confirm(Request r) {
+    void createAlbum(Request source,String name) {
+        if(request!=source || source.result.isEmpty())return;
+        Request album=new Request(a,a.curator,name,source.result,false);
+        album.action=op_tag;
+        album.tag=name;
+        confirm(album,source);
+    }
+    void confirm(Request r) {confirm(r,r);}
+    private void confirm(Request r,Request source) {
         new AlertDialog.Builder(a).setTitle(ask_confirm).setMessage(a.s(commit_confirm,label(r),r.result.size()))
             .setNegativeButton(cancel,null).setPositiveButton(apply,(d,w)->{
-                if(request!=r || r.result.isEmpty() || !a.active)return;
+                if(request!=source || r.result.isEmpty() || !a.active || !a.items.contains(r.result.get(0)))return;
                 field=r.action==op_tag?"note":r.action==star?"favorite":"hidden";
                 before.clear();after.clear();
                 for(Item i:r.result) {
@@ -208,8 +251,10 @@ final class Assistant {
                     if(!orig.equals(next)){before.put(i.key,orig);after.put(i.key,next);}
                 }
                 write(r.result,after);
-                history.set(history.size()-1,a.s(ack,before.size()));
-                request=null;if(r.action==hide)last.clear();a.render();
+                history.set(history.size()-1,r!=source?a.s(album_ok,r.tag):a.s(ack,before.size()));
+                request=a.orbit && r.action!=hide?new Request(a,a.curator,source.raw,r.result,false):null;
+                if(r.action==hide)last.clear();
+                a.render();
             }).show();
     }
     private String value(Item i){
