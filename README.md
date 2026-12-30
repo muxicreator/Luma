@@ -1,5 +1,22 @@
 # Luma for Android
 
+## Version 0.2.0
+
+Install over the previous test build to retain its local index. Both supplied APKs use the same signing certificate. The app upgrades the original database in place. It keeps the gallery open for analysis and resumes unfinished work on the next launch. It does not run an unattended background service.
+
+### Moments
+
+- Burst selection compares nearby photos using capture time, perceptual difference and mean color. Recommendations combine sharpness, clipping, exposure, eye openness and smiles when available. Tap a photo to make it the preferred frame. A manual choice is saved for the current burst.
+- People uses bundled ML Kit detection and landmark alignment followed by SFace embeddings and local cosine matching. It can group faces across photos and video samples. Tap the management button to name or merge groups. Tap the name on an item's detail panel to split a mistaken assignment. These are tentative clusters, particularly with profiles and small faces. Face vectors, names and preferences are app-private. No face matching service is contacted. Revoking media access removes those files from the active view. Clearing app data deletes the index and preferences.
+- Events group successive items on the same day with gaps up to three hours. Repeated labels, captions or notes support themes such as parties and travel. Adjacent travel sessions within 24 hours can join across dates. Tap the rename button to change the title. Capture time falls back to modification time.
+- Memories select up to 16 items from events, months, years and past anniversaries, skip screenshots and duplicates and honor burst choices. Collections with identical selections are consolidated. Open a card to inspect the selection or play a silent slideshow with sampled video excerpts up to six seconds. This player does not export a movie.
+
+### Assistant
+
+Use the example buttons or enter a Chinese request. The local parser combines dates, seasons, people, keywords, media type and quantity. It also supports size ordering, picking highlights, playing a recap and referring to previous results. Review results before confirming a favorite, tag or hide action. A tag creates a virtual topic album. The latest edit can be undone in the active conversation if the affected values have not changed.
+
+The optional model button asks for confirmation before sending just the current text to the configured endpoint for search rewriting. The model cannot directly execute edits. This is independent from image captioning below. The built-in grammar does not handle unrestricted conversation.
+
 A read-only, Chinese-language personal gallery for Android 10 and newer. The included app is a local test build. No service account, external server or API key is required to browse or classify items.
 
 ## Run
@@ -28,7 +45,20 @@ Use JDK 17, Android SDK Platform 35 and Build Tools 36.0.0. Set ANDROID_HOME and
 
 The build writes app/build/outputs/apk/debug/app-debug.apk. A debug signature is intended for personal testing. Keep the same signing identity when updating an existing installation.
 
-## Verification
+## Version 0.2.0 verification
+
+The instrumentation runner uses a separate test preference file and synthetic records. It never scans the user's library. Run it on an isolated emulator with Android SDK platform tools on PATH.
+
+```powershell
+.\gradlew.bat assembleDebug assembleDebugAndroidTest
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell am instrument -w studio.luma.album.test/studio.luma.album.GalleryChecks
+```
+
+All 17 assertions passed on Android 16 x86_64. Separate interactive checks covered upgrade from 0.1.0, 2,000 MediaStore items with repeated fixtures, two people in four photos including a joint portrait, persistent name search, changing the burst winner, adding tags, undoing favorites and playing a six-item photo and video recap. A mock service received one text query without media or previous chat. No user media, physical phone or production endpoint was involved. The standalone lint CLI reported zero errors and 16 warnings covering draw allocations, regex punctuation and build tools.
+
+## Previous build verification
 
 Android 16 x86_64 emulator, API 36
 
@@ -39,6 +69,10 @@ Android 16 x86_64 emulator, API 36
 - The APK passed apksigner verification. Standalone Android Lint used the Gradle-generated debug model. It reported zero errors and eleven warnings, mainly drawing allocations and tool compatibility. Gradle script analysis is outside this CLI check.
 
 ## References
+
+- [ML Kit face detection](https://developers.google.com/ml-kit/vision/face-detection/android)
+- [OpenCV Zoo SFace](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) provides face_recognition_sface_2021dec_int8.onnx, distributed unchanged as app/src/main/assets/sface.onnx with SFACE-LICENSE. SHA-256 is 2b0e941e6f16cc048c20aee0c8e31f569118f65d702914540f7bfdc14048d78a.
+- [ONNX Runtime Java](https://onnxruntime.ai/docs/get-started/with-java.html)
 
 - [Android selected media access](https://developer.android.com/about/versions/14/changes/partial-photo-video-access)
 - [Bundled ML Kit image labeling](https://developers.google.com/ml-kit/vision/image-labeling/android)
