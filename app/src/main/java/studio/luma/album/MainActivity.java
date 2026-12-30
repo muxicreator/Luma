@@ -112,33 +112,42 @@ public class MainActivity extends Screen {
     }
     private void welcome() {
         root.removeAllViews();
-        LinearLayout panel=scroll(root);
+        ScrollView viewport=new ScrollView(this);
+        viewport.setFillViewport(true);
+        viewport.setVerticalScrollBarEnabled(false);
+        add(root,viewport,BOTH,BOTH,0);
+        LinearLayout panel=box(false);
+        viewport.addView(panel);
         panel.setGravity(Gravity.CENTER_HORIZONTAL);
-        gap(panel,32);
-        ImageView logo=new ImageView(this);
-        logo.setImageResource(R.drawable.mark);
-        add(panel,logo,48,48,0);
-        gap(panel,10);
-        add(panel,text(s(app_name),17,accent,true),WRAP,WRAP,0);
-        gap(panel,20);
-        add(panel,art(),BOTH,275,0);
-        gap(panel,24);
-        add(panel,text(s(welcome),29,ink,true),WRAP,WRAP,0);
-        TextView copy=text(s(intro),16,muted,false);
-        copy.setLineSpacing(dp(6),1);
+        LinearLayout brand=box(true);
+        brand.setPadding(dp(26),dp(12),dp(12),0);
+        add(brand,text(s(app_name),18,ink,true),0,WRAP,1);
+        add(brand,button(R.drawable.ic_sliders,appearance,muted,this::appearance),48,48,0);
+        panel.addView(brand);
+        add(panel,new Space(this),1,0,1);
+        add(panel,art(),BOTH,292,0);
+        add(panel,new Space(this),1,0,.45f);
+        add(panel,text(s(welcome),30,ink,true),WRAP,WRAP,0);
+        TextView copy=text(s(intro),15,muted,false);
+        copy.setLineSpacing(dp(5),1);
         copy.setGravity(Gravity.CENTER);
-        pad(copy,14,16);
+        pad(copy,34,16);
         panel.addView(copy);
-        gap(panel,15);
-        add(panel,action(s(authorize),true,this::permission),BOTH,54,0);
-        gap(panel,14);
-        add(panel,text(s(access_tip),14,muted,false),WRAP,WRAP,0);
+        add(panel,new Space(this),1,0,1);
+        LinearLayout actions=box(false);
+        pad(actions,26,12);
+        actions.setGravity(Gravity.CENTER_HORIZONTAL);
+        add(panel,actions,BOTH,WRAP,0);
+        add(actions,action(s(authorize),true,this::permission),BOTH,54,0);
+        gap(actions,14);
+        add(actions,text(s(access_tip),13,muted,false),WRAP,WRAP,0);
         if (prefs.getBoolean("asked",false)) {
             TextView link=text(s(settings),14,accent,true);
             pad(link,10,12);
             link.setOnClickListener(x->settings());
-            add(panel,link,WRAP,WRAP,0);
+            add(actions,link,WRAP,WRAP,0);
         }
+        gap(panel,24);
     }
     @Override public void onRequestPermissionsResult(int id,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(id,permissions,results);
@@ -290,6 +299,7 @@ public class MainActivity extends Screen {
         root.removeAllViews(); adapter=null; photoGrid=null; query=null;
         LinearLayout top=box(true);
         top.setPadding(dp(selection!=null?6:20),dp(10),dp(10),dp(8));
+        if(page==0 && selection==null && !searching && !partial) top.setBackground(new Horizon(this,true));
         root.addView(top);
         if(selection!=null) add(top,button(R.drawable.ic_back,back,ink,this::back),44,48,0);
         LinearLayout heading=box(false);
@@ -373,18 +383,21 @@ public class MainActivity extends Screen {
         else if(page==4) {assistant.refresh();assistant.show();}
         else organize();
     }
+    private void appearance() {
+        choosePalette(index->{
+            prefs.edit().putInt("palette",index).apply();
+            applyPalette(index);
+            if(ready) { layoutPage(); arrive(body); }
+            else welcome();
+        });
+    }
     private void menu(View anchor) {
         PopupMenu pop=new PopupMenu(this,anchor);
         for(int res:new int[]{appearance,refresh,access,settings,configure})
             pop.getMenu().add(0,res,0,res);
         pop.setOnMenuItemClickListener(m->{
             int id=m.getItemId();
-            if(id==appearance) choosePalette(index->{
-                prefs.edit().putInt("palette",index).apply();
-                applyPalette(index);
-                layoutPage();
-                arrive(body);
-            });
+            if(id==appearance) appearance();
             if(id==refresh) { paused=false; load(); }
             if(id==access) permission();
             if(id==settings) settings();

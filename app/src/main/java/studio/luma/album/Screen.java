@@ -140,53 +140,9 @@ abstract class Screen extends Activity {
     void toast(String msg) { Toast.makeText(this,msg,Toast.LENGTH_LONG).show(); }
 
     View art() {
-        View v = new View(this) {
-            @Override protected void onDraw(Canvas c) {
-                Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-                float w=getWidth(),h=getHeight(),unit=Math.min(w/340f,h/280f);
-                c.translate(w/2,h/2);
-                c.scale(unit,unit);
-                p.setColor(0xffdeeee3);
-                c.drawCircle(0,0,132,p);
-                for (int i=0;i<3;i++) {
-                    c.save();
-                    c.translate(i==0?-52:i==1?55:0,i==2?10:-9);
-                    c.rotate(i==0?-16:i==1?16:-4);
-                    p.setColor(0x120e483a);
-                    c.drawRoundRect(-91,-104,91,114,16,16,p);
-                    p.setColor(WHITE);
-                    c.drawRoundRect(-90,-108,90,108,16,16,p);
-                    Path clip = new Path();
-                    clip.addRoundRect(new RectF(-81,-99,81,78),10,10,Path.Direction.CW);
-                    c.clipPath(clip);
-                    c.drawColor(i==0?0xfff2ad72:i==1?0xff90c1ba:0xffffe3af);
-                    p.setColor(0xfff98953);
-                    c.drawCircle(25,-48,28,p);
-                    for (int j=0;j<3;j++) {
-                        p.setColor(new int[]{0xff86b9a4,0xff40867b,0xff13584e}[j]);
-                        Path hill=new Path();
-                        hill.moveTo(-90,30*j);
-                        hill.cubicTo(-30,-100+90*j,20,85-60*j,90,-30+j*40);
-                        hill.lineTo(90,90); hill.lineTo(-90,90); hill.close();
-                        c.drawPath(hill,p);
-                    }
-                    c.restore();
-                }
-                for (int i=0;i<2;i++) {
-                    c.save();
-                    c.translate(i==0?103:136,i==0?-88:-108);
-                    if (i==1) c.scale(.48f,.48f);
-                    Path star=new Path();
-                    star.moveTo(0,-26);
-                    for (int k=0;k<4;k++) {
-                        star.quadTo(2,-2,24,0); star.lineTo(0,0); star.close();
-                        p.setColor(accent); c.drawPath(star,p); c.rotate(90);
-                    }
-                    c.restore();
-                }
-            }
-        };
-        return v;
+        View lake=new View(this);
+        lake.setBackground(new Horizon(this,false));
+        return lake;
     }
 
     ImageView icon(int drawable,int color,int edge) {
@@ -242,7 +198,7 @@ abstract class Screen extends Activity {
             }
         }
         TabRow row=new TabRow();
-        row.setPadding(dp(6),0,dp(6),0);
+        row.setPadding(dp(4),0,dp(4),0);
         scroll.addView(row);
         parent.addView(scroll);
         for(int n=0;n<ids.length;n++) {
@@ -251,7 +207,7 @@ abstract class Screen extends Activity {
             label.setText(ids[n]);
             label.setTextSize(15);
             label.setGravity(Gravity.CENTER);
-            label.setPadding(dp(14),0,dp(14),dp(10));
+            label.setPadding(dp(16),0,dp(16),dp(10));
             label.setSingleLine();
             label.setSelected(n==current);
             label.setTextColor(n==current?accent:muted);
