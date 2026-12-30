@@ -1,5 +1,7 @@
 # Luma · 拾光相册
 
+**[下载安卓安装包 · Download APK](https://github.com/muxicreator/Luma/releases/download/v0.2.0/Luma-0.2.0-release.apk)** · Android 10+ · 78.8 MiB · [Release notes](https://github.com/muxicreator/Luma/releases/latest)
+
 Luma is a local-first Android gallery with a Simplified Chinese interface. It groups photos by people and events, picks highlights from bursts and plays short recaps with photos and video clips. A conversational assistant can find items, add tags and undo its most recent edit.
 
 **Android 10+** · **Version 0.2.0** · [Build from source](#build) · [Run the checks](#version-020-verification) · [Apache-2.0](LICENSE)
@@ -8,7 +10,9 @@ The gallery reads files in place. It never renames, moves or deletes originals. 
 
 ## Getting started
 
-Build and install the debug app using the [instructions below](#build). Choose the photos and videos it may read. Keep the app open during the first scan. Unfinished work resumes on the next launch. When upgrading, sign with the same key to retain the existing database.
+Download the APK above and open it on your Android device. Choose the photos and videos the app may read. Keep the app open during the first scan. Unfinished work resumes on the next launch.
+
+The v0.2.0 release disables debugging and retains the signing certificate of the earlier test builds for in-place upgrades. If you [build from source](#build), use the same signing key for future updates to your own installation.
 
 ### Moments
 
