@@ -55,7 +55,7 @@ public class MainActivity extends Screen {
     String selection;
     private Predicate<Item> match;
     private Gallery adapter;
-    AlertDialog preview;
+    PhotoViewer preview;
     Vision vision;
 
     @Override public void onCreate(Bundle state) {
@@ -488,7 +488,7 @@ public class MainActivity extends Screen {
         add(body,photoGrid,BOTH,0,1);
         adapter=new Gallery(hint);
         photoGrid.setAdapter(adapter);
-        photoGrid.setOnItemClickListener((a,v,pos,id)->detail(((Gallery)a.getAdapter()).getItem(pos)));
+        photoGrid.setOnItemClickListener((a,v,pos,id)->detail(adapter.getItem(pos),(ImageView)((FrameLayout)v).getChildAt(0)));
     }
     private final class Gallery extends BaseAdapter {
         final List<Item> shown=new ArrayList<>();
@@ -773,7 +773,7 @@ public class MainActivity extends Screen {
         d.show();
     }
 
-    private void open(Item i) {
+    void open(Item i) {
         try {
             Intent view=new Intent(Intent.ACTION_VIEW).setDataAndType(i.uri,getContentResolver().getType(i.uri));
             startActivity(view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
@@ -791,33 +791,74 @@ public class MainActivity extends Screen {
         add(row,control,0,72,1);
     }
 
-    void detail(Item i,ImageView origin) { detail(i); }
-    void detail(Item i) {
+    void detail(Item i) {detail(i,null);}
+    void detail(Item i,ImageView origin) {
+        if(preview!=null)preview.dismiss();
+        preview=new PhotoViewer(this,i,origin);
+        preview.show();
+    }
+    LinearLayout suggestions(Item item) {
         LinearLayout panel=box(false);
-        ScrollView scroll=new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);
-        scroll.addView(panel);
-        pad(panel,16,16);
-        FrameLayout hero=new FrameLayout(this);
-        shape(hero,wash,16);
-        ImageView pic=new ImageView(this);
-        pic.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        pic.setContentDescription(s(i.video?play:open));
-        hero.addView(pic,new FrameLayout.LayoutParams(BOTH,BOTH));
-        thumb(pic,i,1024);
-        click(pic,()->open(i));
-        ImageView close=button(R.drawable.ic_close,dismiss,WHITE,()->preview.dismiss());
-        shape(close,0x80000000,22);
-        FrameLayout.LayoutParams corner=new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.TOP|Gravity.END);
-        corner.setMargins(0,dp(8),dp(8),0);
-        hero.addView(close,corner);
-        add(panel,hero,BOTH,302,0);
-        gap(panel,16);
+        pad(panel,20,8);
+        panel.addView(text(s(suggest),19,ink,true));
+        gap(panel,12);
+        Curator.Group event=curator.byEvent.get(item.key);
+        if(event!=null) {
+            List<Item> story=curator.highlights(event.items,16);
+            if(story.size()>1) {
+                panel.addView(action(s(play_story)+"  ·  "+event.title,true,()->play(event.title,story)));
+                gap(panel,10);
+            }
+        }
+        String place=curator.places.get(item.key);
+        List<Item> related=new ArrayList<>();
+        for(Item candidate:items) {
+            if(candidate==item || candidate.hidden)continue;
+            if(place!=null && place.equals(curator.places.get(candidate.key)) ||
+                candidate.analysis!=null && item.analysis!=null && candidate.analysis.alike(item.analysis))
+                related.add(candidate);
+        }
+        if(!related.isEmpty()) {
+            panel.addView(text(place!=null?place:s(similar),15,muted,false));
+            gap(panel,8);
+            LinearLayout row=box(true);
+            int count=Math.min(4,related.size());
+            for(int n=0;n<count;n++) {
+                Item target=related.get(n);
+                ImageView tile=new ImageView(this);
+                tile.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                tile.setContentDescription(target.name);
+                thumb(tile,target,384);
+                click(tile,()->detail(target));
+                if(n>0)gap(row,2);
+                add(row,tile,0,86,1);
+            }
+            panel.addView(row);
+            gap(panel,12);
+        }
+        new Moments(this).controls(panel,item);
+        panel.addView(action(s(single),false,()->{
+            if(vision==null)configure();
+            else confirm(Collections.singletonList(item));
+        }));
+        return panel;
+    }
+    LinearLayout information(Item i) {
+        LinearLayout panel=box(false);
+        pad(panel,20,12);
         panel.addView(text(i.name,18,ink,true));
         gap(panel,3);
         panel.addView(text(i.day+"  ·  "+size(i.bytes)+"  ·  "+i.folder,13,muted,false));
-        gap(panel,12);
-        panel.addView(text(i.labels==null?s(pending):i.labels.isEmpty()?s(unknown):i.labels,14,accent,true));
+        gap(panel,6);
+        LinearLayout place=box(true);
+        add(place,icon(R.drawable.ic_pin,muted,20),20,20,0);
+        gap(place,8);
+        add(place,text(curator.places.getOrDefault(i.key,s(add_place)),15,ink,false),0,WRAP,1);
+        add(place,icon(R.drawable.ic_next,muted,18),18,18,0);
+        click(place,()->editPlace(i));
+        add(panel,place,BOTH,48,0);
+        gap(panel,8);
+        panel.addView(text(i.labels==null?s(pending):i.labels.isEmpty()?s(unknown):i.labels,14,muted,false));
         if(i.video) panel.addView(text(s(vid_note),12,muted,false));
         gap(panel,6);
         new Moments(this).controls(panel,i);
@@ -843,10 +884,20 @@ public class MainActivity extends Screen {
             if(vision==null) {configure(); return;}
             confirm(Collections.singletonList(i));
         });
-        gap(panel,10);
-        panel.addView(action(s(i.video?play:open),true,()->open(i)));
-        preview=new AlertDialog.Builder(this).setView(scroll).show();
-        arrive(panel);
+        return panel;
+    }
+
+    private void editPlace(Item i) {
+        LinearLayout form=box(false);
+        pad(form,20,12);
+        EditText val=field(form,s(location_prompt),curator.places.getOrDefault(i.key,""));
+        val.selectAll();
+        new AlertDialog.Builder(this).setTitle(location_prompt).setView(form).setNegativeButton(cancel,null)
+            .setPositiveButton(save,(d,w)->{
+                prefs.edit().putString("place:"+i.key,val.getText().toString().trim()).apply();
+                render();
+                preview.showInfo();
+            }).show();
     }
 
     EditText field(LinearLayout form,String hint,String value) {
