@@ -7,3 +7,15 @@ local.properties
 *.jks
 *.apk
 .kotlin/
+*.aab
+*.apks
+*.p12
+*.pem
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+keystore.properties
+signing.properties
+captures/
