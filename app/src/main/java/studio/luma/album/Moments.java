@@ -54,29 +54,35 @@ final class Moments {
         return img;
     }
     private View story(Group g) {
-        LinearLayout panel=a.box(false);
-        a.shape(panel,0xff10483f,22);
-        LinearLayout collage=a.box(true);
-        int n=g.items.size();
+        FrameLayout panel=new FrameLayout(a);
+        panel.setLayoutParams(new AbsListView.LayoutParams(BOTH,a.dp(230)));
+        a.shape(panel,a.wash,21);
         Item cover=Collections.max(g.items,Comparator.comparingInt(Curator::rank));
-        a.add(collage,image(cover,0),0,BOTH,1.8f);
-        a.gap(collage,3);
-        LinearLayout side=a.box(false);
-        int k=0;
-        for(Item i:g.items) if(i!=cover && k<2) {
-            if(k++>0)a.gap(side,3);
-            a.add(side,image(i,0),BOTH,0,1);
-        }
-        a.add(collage,side,0,BOTH,1); a.add(panel,collage,BOTH,183,0);
-        LinearLayout footer=a.box(true); a.pad(footer,15,14);
+        ImageView photo=new ImageView(a);
+        photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        a.thumb(photo,cover,800);
+        panel.addView(photo,new FrameLayout.LayoutParams(BOTH,BOTH));
+        View shade=new View(a);
+        shade.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0,0x18000000,0xc8000000}));
+        panel.addView(shade,new FrameLayout.LayoutParams(BOTH,BOTH));
+        LinearLayout footer=a.box(true);
+        a.pad(footer,18,17);
         LinearLayout labels=a.box(false);
-        TextView name=a.text(g.title,19,WHITE,true);
-        name.setSingleLine(); name.setEllipsize(TextUtils.TruncateAt.END); labels.addView(name);
-        labels.addView(a.text(a.s(story_meta,g.items.get(0).day.substring(0,10),n),13,WHITE,false));
+        TextView name=a.text(g.title,21,WHITE,true);
+        name.setMaxLines(2);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        labels.addView(name);
+        a.gap(labels,4);
+        labels.addView(a.text(a.s(story_meta,g.items.get(0).day.substring(0,10),g.items.size()),13,0xe6ffffff,false));
         a.add(footer,labels,0,WRAP,1);
-        footer.addView(a.action("▶  "+a.s(watch),false,()->a.play(g.title,g.items)));
-        panel.addView(footer);
-        panel.setOnClickListener(v->open(g));
+        a.gap(footer,8);
+        ImageView play=a.button(R.drawable.ic_play,watch,0xff242326,()->a.play(g.title,g.items));
+        a.shape(play,0xf5ffffff,24);
+        a.add(footer,play,48,48,0);
+        panel.addView(footer,new FrameLayout.LayoutParams(BOTH,WRAP,Gravity.BOTTOM));
+        a.click(panel,()->open(g));
         return panel;
     }
     private View line(Group g) {
@@ -96,7 +102,7 @@ final class Moments {
         if(mode!=3) line.addView(a.action(a.s(mode==1?edit_group:rename),false,()->{
             if(mode==1) manage(g); else rename(g,false);
         }));
-        else line.addView(a.text(" ›",22,a.accent,true));
+        else a.add(line,a.icon(R.drawable.ic_next,a.muted,20),20,20,0);
         card.addView(line);
         if(mode==3) {
             a.gap(card,12);
@@ -110,7 +116,7 @@ final class Moments {
             }
             h.addView(strip);card.addView(h);
         }
-        card.setOnClickListener(v->open(g));
+        a.click(card,()->open(g));
         return card;
     }
     private ImageView portrait(Group g) {

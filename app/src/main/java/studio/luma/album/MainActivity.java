@@ -563,7 +563,7 @@ public class MainActivity extends Screen {
             if(!id.equals(v.getTag())) return;
             try {
                 Bitmap value=db.thumb(i,edge);
-                if(edge<=384) cache.put(id,value);
+                if(edge<=800) cache.put(id,value);
                 runOnUiThread(()->{
                     if(!id.equals(v.getTag()))return;
                     v.setImageBitmap(value);
@@ -607,8 +607,20 @@ public class MainActivity extends Screen {
             TextView h=text(s(items.isEmpty()?empty:empty_topics),15,muted,false); pad(h,20,24); body.addView(h); return;
         }
         GridView grid=new GridView(this);
-        grid.setNumColumns(2); grid.setHorizontalSpacing(dp(12)); grid.setVerticalSpacing(dp(16));
-        pad(grid,18,4); add(body,grid,BOTH,0,1);
+        grid.setNumColumns(GridView.AUTO_FIT);
+        grid.setColumnWidth(dp(136));
+        grid.setHorizontalSpacing(dp(14)); grid.setVerticalSpacing(dp(14));
+        grid.setVerticalScrollBarEnabled(false);
+        pad(grid,16,2);
+        add(body,grid,BOTH,0,1);
+        Map<String,Item> covers=new HashMap<>();
+        Set<String> used=new HashSet<>();
+        for(String key:keys) {
+            List<Item> group=groups.get(key);
+            Item cover=group.stream().filter(i->!used.contains(Curator.identity(i))).findFirst().orElse(group.get(0));
+            used.add(Curator.identity(cover));
+            covers.put(key,cover);
+        }
         grid.setAdapter(new BaseAdapter() {
             public int getCount(){return keys.size();}
             public String getItem(int n){return keys.get(n);}
@@ -619,15 +631,23 @@ public class MainActivity extends Screen {
                     cell=box(false);
                     ImageView tile=new ImageView(MainActivity.this);
                     tile.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                    shape(tile,wash,15); add(cell,tile,BOTH,125,0);
-                    TextView name=text("",16,ink,true);
+                    shape(tile,wash,17);
+                    add(cell,tile,BOTH,140,0);
+                    LinearLayout footer=box(true);
+                    pad(footer,3,7);
+                    TextView name=text("",15,ink,true);
                     name.setSingleLine(); name.setEllipsize(TextUtils.TruncateAt.END);
-                    pad(name,2,5); cell.addView(name);
+                    add(footer,name,0,WRAP,1);
+                    gap(footer,6);
+                    footer.addView(text("",14,muted,false));
+                    cell.addView(footer);
                 }
                 String key=keys.get(n);
                 List<Item> group=groups.get(key);
-                thumb((ImageView)cell.getChildAt(0),group.get(0),384);
-                ((TextView)cell.getChildAt(1)).setText(s(photo_info,key,group.size()));
+                thumb((ImageView)cell.getChildAt(0),covers.get(key),384);
+                LinearLayout footer=(LinearLayout)cell.getChildAt(1);
+                ((TextView)footer.getChildAt(0)).setText(key);
+                ((TextView)footer.getChildAt(2)).setText(String.valueOf(group.size()));
                 return cell;
             }
         });
@@ -752,42 +772,73 @@ public class MainActivity extends Screen {
             startActivity(view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
         } catch(Exception e) { toast(s(unavailable)); }
     }
+    private void detailAction(LinearLayout row,int drawable,int label,boolean marked,Runnable run) {
+        LinearLayout control=box(false);
+        control.setGravity(Gravity.CENTER);
+        int color=marked?accent:ink;
+        add(control,icon(drawable,color,24),24,24,0);
+        gap(control,6);
+        add(control,text(s(label),13,color,marked),WRAP,WRAP,0);
+        shape(control,Color.TRANSPARENT,14);
+        click(control,run);
+        add(row,control,0,72,1);
+    }
+
     void detail(Item i) {
         LinearLayout panel=box(false);
-        ScrollView scroll=new ScrollView(this); scroll.addView(panel);
+        ScrollView scroll=new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(panel);
         pad(panel,16,16);
+        FrameLayout hero=new FrameLayout(this);
+        shape(hero,wash,16);
         ImageView pic=new ImageView(this);
         pic.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        shape(pic,wash,14); add(panel,pic,BOTH,245,0); thumb(pic,i,1024);
-        pic.setOnClickListener(v->open(i));
-        gap(panel,12);
-        panel.addView(text(i.name,16,ink,true));
+        pic.setContentDescription(s(i.video?play:open));
+        hero.addView(pic,new FrameLayout.LayoutParams(BOTH,BOTH));
+        thumb(pic,i,1024);
+        click(pic,()->open(i));
+        ImageView close=button(R.drawable.ic_close,dismiss,WHITE,()->preview.dismiss());
+        shape(close,0x80000000,22);
+        FrameLayout.LayoutParams corner=new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.TOP|Gravity.END);
+        corner.setMargins(0,dp(8),dp(8),0);
+        hero.addView(close,corner);
+        add(panel,hero,BOTH,302,0);
+        gap(panel,16);
+        panel.addView(text(i.name,18,ink,true));
+        gap(panel,3);
         panel.addView(text(i.day+"  ·  "+size(i.bytes)+"  ·  "+i.folder,13,muted,false));
-        gap(panel,10);
-        panel.addView(text(i.labels==null?s(pending):i.labels.isEmpty()?s(unknown):i.labels,15,accent,true));
+        gap(panel,12);
+        panel.addView(text(i.labels==null?s(pending):i.labels.isEmpty()?s(unknown):i.labels,14,accent,true));
         if(i.video) panel.addView(text(s(vid_note),12,muted,false));
+        gap(panel,6);
         new Moments(this).controls(panel,i);
         if(!i.note.isEmpty()) panel.addView(text(i.note,15,accent,false));
         if(!i.caption.isEmpty()) panel.addView(text(i.caption,15,ink,false));
-        gap(panel,15);
-        LinearLayout row=box(true); panel.addView(row);
-        add(row,action(s(i.video?play:open),true,()->open(i)),0,WRAP,1);
-        gap(row,8);
-        add(row,action(s(i.favorite?unstar:star),false,()->{
-            i.favorite=!i.favorite; db.save(i,"favorite",i.favorite?"1":"0"); preview.dismiss(); render();
-        }),0,WRAP,1);
-        gap(panel,8);
-        LinearLayout extra=box(true); panel.addView(extra);
-        add(extra,action(s(note),false,()->edit(i)),0,WRAP,1); gap(extra,8);
-        add(extra,action(s(i.hidden?restore:hide),false,()->{
-            i.hidden=!i.hidden; db.save(i,"hidden",i.hidden?"1":"0"); preview.dismiss(); render();
-        }),0,WRAP,1);
-        gap(panel,8);
-        panel.addView(action(s(single),false,()->{
+        gap(panel,10);
+        LinearLayout row=box(true);
+        panel.addView(row);
+        detailAction(row,R.drawable.ic_heart,i.favorite?unstar:star,i.favorite,()->{
+            i.favorite=!i.favorite;
+            db.save(i,"favorite",i.favorite?"1":"0");
+            preview.dismiss();
+            render();
+        });
+        detailAction(row,R.drawable.ic_tag,note,false,()->edit(i));
+        detailAction(row,R.drawable.ic_hidden,i.hidden?restore:hide,false,()->{
+            i.hidden=!i.hidden;
+            db.save(i,"hidden",i.hidden?"1":"0");
+            preview.dismiss();
+            render();
+        });
+        detailAction(row,R.drawable.ic_spark,single,false,()->{
             if(vision==null) {configure(); return;}
             confirm(Collections.singletonList(i));
-        }));
-        preview=new AlertDialog.Builder(this).setView(scroll).setNegativeButton(dismiss,null).show();
+        });
+        gap(panel,10);
+        panel.addView(action(s(i.video?play:open),true,()->open(i)));
+        preview=new AlertDialog.Builder(this).setView(scroll).show();
+        arrive(panel);
     }
 
     EditText field(LinearLayout form,String hint,String value) {
