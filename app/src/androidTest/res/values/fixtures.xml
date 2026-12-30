@@ -9,4 +9,6 @@
     <string name="deny">把这些全删除</string>
     <string name="out">找企鹅照片</string>
     <string name="screens">帮我收起所有截图</string>
+    <string name="friends">\u5e2e\u6211\u627e\u51fa\u53bb\u5e74\u79cb\u5929\u548c\u670b\u53cb\u4e00\u8d77\u62cd\u7684\u7167\u7247</string>
+    <string name="refine">\u53ea\u770b\u6536\u85cf\u7684\u7167\u7247</string>
 </resources>

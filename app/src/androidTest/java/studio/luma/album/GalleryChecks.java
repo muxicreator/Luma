@@ -44,6 +44,19 @@ public final class GalleryChecks extends Instrumentation {
             List<Item> items=Arrays.asList(hidden,best,blurred,clip,dog,cat,snap);
             Curator c=new Curator(context,prefs,items);
             List<Item> none=Collections.emptyList();
+            Item group=item("group",d.plusMonths(3),"",80,0);
+            Item solo=item("solo",d.plusMonths(3),"",80,0);
+            for(String name:new String[]{"p1","p2"}) {
+                Analysis.Portrait p=new Analysis.Portrait(new float[128],0,0,1,0);
+                p.person=name;
+                group.analysis.faces.add(p);
+                if(name.equals("p1"))solo.analysis.faces.add(p);
+            }
+            group.favorite=solo.favorite=true;
+            Curator autumn=new Curator(context,prefs,Arrays.asList(solo,group,best));
+            Request friends=new Request(context,autumn,fixture("friends"),none);
+            expect(friends.result.equals(Collections.singletonList(group)),"Autumn group portraits");
+            expect(new Request(context,autumn,fixture("refine"),friends.result).result.equals(friends.result),"Narrow within results");
             expect(c.bursts.size()==1 && c.isPick(best),"Burst winner");
             expect(c.events.size()==2,"Event boundaries");
             expect(c.stories.get(0).items.equals(Arrays.asList(cat,dog,clip,best)),"Chronological deduplication");

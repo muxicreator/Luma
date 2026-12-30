@@ -49,7 +49,8 @@
     <string name="cmd_size">大小|最大|占空间|体积</string>
     <string name="cmd_saved">收藏</string>
     <string name="cmd_people">人像|人物|有人|有人的|合照|合影</string>
-    <string name="cmd_many">合照|合影</string>
+    <string name="cmd_many">\u5408\u7167|\u5408\u5f71|\u670b\u53cb\u4e00\u8d77|\u670b\u53cb\u4eec?\u5408\u62cd</string>
+    <string name="cmd_narrow">^(?:\u518d|\u7ee7\u7eed)?(?:\u53ea\u770b|\u53ea\u8981|\u7b5b\u9009|\u4fdd\u7559)</string>
     <string name="cmd_all">所有|全部|相册|相簿|图库|最近|查看|找|搜索|看看|有哪些|列出|照片|图片|视频|内容|文件</string>
     <string name="cmd_when">今天|昨天|前天|今年|去年|前年|上个月|上月|本月|这个月|本周|上周|春天|春季|夏天|夏季|秋天|秋季|冬天|冬季</string>
     <string name="cmd_count">([0-9]{1,4}) *(?:张|个|项|段|条)</string>

@@ -23,7 +23,7 @@ final class Request {
         raw=input.trim().toLowerCase(Locale.ROOT);
         if(has(cmd_ban)){failure=not_supported;return;}
         if(has(cmd_undo)){action=undo;return;}
-        prior=has(cmd_scope);
+        prior=has(cmd_scope) || (!last.isEmpty() && has(cmd_narrow));
         if(prior && last.isEmpty()){failure=no_context;return;}
         String text=raw;
         if(has(cmd_tag)) {
@@ -44,7 +44,7 @@ final class Request {
         String filter=text;
         shots=test(filter,cmd_screen); videos=test(filter,cmd_movie);
         photos=test(filter,cmd_photo);
-        faces=test(filter,cmd_people); many=test(filter,cmd_many);
+        many=test(filter,cmd_many); faces=many || test(filter,cmd_people);
         big=test(filter,cmd_size); favorites=action!=star && test(filter,cmd_saved);
         burst=test(filter,cmd_burst);pick=test(filter,cmd_pick);
         int count=number(cmd_count);
@@ -52,7 +52,7 @@ final class Request {
         limit=count;
         calendar();
         if(failure!=0)return;
-        for(int rule:new int[]{cmd_quote,cmd_scope,cmd_hide,cmd_fav,cmd_tag,cmd_story,cmd_burst,cmd_pick,cmd_movie,
+        for(int rule:new int[]{cmd_narrow,cmd_quote,cmd_scope,cmd_hide,cmd_fav,cmd_tag,cmd_story,cmd_burst,cmd_pick,cmd_movie,
             cmd_photo,cmd_screen,cmd_size,cmd_saved,cmd_many,cmd_people,cmd_count,cmd_relative,cmd_when,cmd_y,cmd_m,cmd_d,
             cmd_noise,cmd_all,cmd_filler}) text=pattern(rule).matcher(text).replaceAll(" ");
         Map<String,List<String>> aliases=new HashMap<>();
