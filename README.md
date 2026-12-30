@@ -1,8 +1,14 @@
-# Luma for Android
+# Luma · 拾光相册
 
-## Version 0.2.0
+Luma is a local-first Android gallery with a Simplified Chinese interface. It groups photos by people and events, picks highlights from bursts and plays short recaps with photos and video clips. A conversational assistant can find items, add tags and undo its most recent edit.
 
-Install over the previous test build to retain its local index. Both supplied APKs use the same signing certificate. The app upgrades the original database in place. It keeps the gallery open for analysis and resumes unfinished work on the next launch. It does not run an unattended background service.
+**Android 10+** · **Version 0.2.0** · [Build from source](#build) · [Run the checks](#version-020-verification) · [Apache-2.0](LICENSE)
+
+The gallery reads files in place. It never renames, moves or deletes originals. Classification, face grouping, duplicate checks and common Chinese commands work without a server, account or API key. External captioning and query rewriting are optional.
+
+## Getting started
+
+Build and install the debug app using the [instructions below](#build). Choose the photos and videos it may read. Keep the app open during the first scan. Unfinished work resumes on the next launch. When upgrading, sign with the same key to retain the existing database.
 
 ### Moments
 
@@ -17,9 +23,7 @@ Use the example buttons or enter a Chinese request. The local parser combines da
 
 The optional model button asks for confirmation before sending just the current text to the configured endpoint for search rewriting. The model cannot directly execute edits. This is independent from image captioning below. The built-in grammar does not handle unrestricted conversation.
 
-A read-only, Chinese-language personal gallery for Android 10 and newer. The included app is a local test build. No service account, external server or API key is required to browse or classify items.
-
-## Run
+## Using the gallery
 
 1. Install the APK on an Android phone. Select photos and videos in the Android permission dialog. Android 14 or newer can grant access to only a subset.
 2. Keep the gallery open during the first scan. Tap progress to pause the local model and tap again to resume. Reopening the app or using the top-right refresh action scans the current MediaStore selection. Successful analysis is cached by URI, size and modification time.
@@ -37,10 +41,20 @@ The app submits a re-encoded JPEG for a photo or up to three for a video. Video 
 
 ## Build
 
-Use JDK 17, Android SDK Platform 35 and Build Tools 36.0.0. Set ANDROID_HOME and run the following in PowerShell.
+Use JDK 17, Android SDK Platform 35 and Build Tools 36.0.0. Set `ANDROID_HOME` and put Android SDK platform tools on `PATH`. The first build downloads Gradle and dependencies. The SFace weights are included in the repository.
+
+On Windows, use PowerShell.
 
 ```powershell
 .\gradlew.bat assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+On Linux or macOS, use a shell.
+
+```sh
+./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 The build writes app/build/outputs/apk/debug/app-debug.apk. A debug signature is intended for personal testing. Keep the same signing identity when updating an existing installation.
@@ -67,6 +81,10 @@ Android 16 x86_64 emulator, API 36
 - The local model produced searchable labels and topic albums. A truncated image was skipped during a separate failure check.
 - A loopback mock accepted 10 requests in a batch, including one video with three JPEG frames. Searching its sample caption returned the video. No live provider or physical phone was tested.
 - The APK passed apksigner verification. Standalone Android Lint used the Gradle-generated debug model. It reported zero errors and eleven warnings, mainly drawing allocations and tool compatibility. Gradle script analysis is outside this CLI check.
+
+## License and third-party components
+
+Copyright 2026 muxicreator. Luma source code is licensed under the [Apache License 2.0](LICENSE). Third-party components retain their own terms. See [third-party notices](THIRD_PARTY.md) for the bundled model, Gradle wrapper and SDK dependencies.
 
 ## References
 
