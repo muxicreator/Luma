@@ -1,0 +1,12 @@
+<resources>
+    <string name="beach">海滩</string>
+    <string name="flowers">花</string>
+    <string name="dog">狗</string>
+    <string name="cat">猫</string>
+    <string name="trip">旅行</string>
+    <string name="summer">帮我找出去年夏天在海边拍的照片</string>
+    <string name="date">找7月18日的照片</string>
+    <string name="deny">把这些全删除</string>
+    <string name="out">找企鹅照片</string>
+    <string name="screens">帮我收起所有截图</string>
+</resources>

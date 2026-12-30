@@ -1,0 +1,82 @@
+package studio.luma.album;
+
+import android.app.*;
+import android.content.*;
+import android.os.Bundle;
+import java.time.*;
+import java.util.*;
+import studio.luma.album.Library.Item;
+
+public final class GalleryChecks extends Instrumentation {
+    private int checks;
+    private String fixture(String key) {
+        Context c=getContext();
+        return c.getString(c.getResources().getIdentifier(key,"string",c.getPackageName()));
+    }
+    private void expect(boolean ok,String message) {
+        if(!ok)throw new AssertionError(message);
+        checks++;
+    }
+    private Item item(String id,LocalDateTime date,String labels,int score,long signature) {
+        Item i=new Item();
+        i.key=i.name=id;i.folder="DCIM";
+        i.taken=date.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+        i.day=date.toLocalDate().toString();i.month=i.day.substring(0,7);
+        i.labels=labels;i.analysis=new Analysis();
+        i.analysis.score=score;i.analysis.signature=signature;
+        return i;
+    }
+    @Override public void onCreate(Bundle args) {super.onCreate(args);start();}
+    @Override public void onStart() {
+        Bundle report=new Bundle();
+        Context context=getTargetContext();
+        SharedPreferences prefs=context.getSharedPreferences("isolated-checks",Context.MODE_PRIVATE);
+        prefs.edit().clear().commit();
+        try {
+            LocalDateTime d=LocalDate.of(LocalDate.now().getYear()-1,7,18).atTime(12,0);
+            Item hidden=item("hidden",d.plusSeconds(8),fixture("beach"),98,0);hidden.hidden=true;
+            Item best=item("best",d.plusSeconds(2),fixture("beach"),93,0);
+            Item blurred=item("blurred",d,fixture("beach"),21,1);
+            Item clip=item("movie",d.minusMinutes(1),fixture("flowers"),67,0);clip.video=true;
+            Item dog=item("dog",d.minusDays(8),fixture("dog"),80,-1);
+            Item cat=item("cat",d.minusDays(8).minusMinutes(8),fixture("cat"),70,0);
+            Item snap=item("screen",d.minusDays(9),"",10,2);snap.screenshot=true;
+            List<Item> items=Arrays.asList(hidden,best,blurred,clip,dog,cat,snap);
+            Curator c=new Curator(context,prefs,items);
+            List<Item> none=Collections.emptyList();
+            expect(c.bursts.size()==1 && c.isPick(best),"Burst winner");
+            expect(c.events.size()==2,"Event boundaries");
+            expect(c.stories.get(0).items.equals(Arrays.asList(cat,dog,clip,best)),"Chronological deduplication");
+            expect(new Request(context,c,fixture("summer"),none).result.equals(Arrays.asList(best,blurred)),"Seasonal search");
+            expect(new Request(context,c,fixture("date"),none).result.equals(Arrays.asList(best,blurred)),"Month and day");
+            expect(new Request(context,c,context.getString(R.string.example2),none).result.equals(Collections.singletonList(clip)),"Movie filter");
+            expect(new Request(context,c,context.getString(R.string.example3),none).result.equals(Collections.singletonList(best)),"Burst query");
+            Request pets=new Request(context,c,context.getString(R.string.example1),none);
+            expect(pets.result.equals(Arrays.asList(dog,cat)),"Pet results");
+            Request follow=new Request(context,c,context.getString(R.string.example5),pets.result);
+            expect(follow.result.equals(pets.result) && follow.action==R.string.star,"Follow-up scope");
+            expect(new Request(context,c,context.getString(R.string.example6),pets.result).action==R.string.op_tag,"Tag preview");
+            expect(new Request(context,c,fixture("deny"),pets.result).failure!=0,"Reject deletion");
+            expect(new Request(context,c,fixture("out"),none).result.isEmpty(),"No match");
+            expect(new Request(context,c,fixture("screens"),none).result.equals(Collections.singletonList(snap)),"Screen-only filter");
+            prefs.edit().putString(c.bursts.get(0).id,blurred.key).commit();
+            c=new Curator(context,prefs,items);
+            expect(c.isPick(blurred) && c.stories.get(0).items.contains(blurred),"Manual override in playback");
+            for(Item i:Arrays.asList(best,blurred,dog,cat))i.labels=fixture("trip");
+            dog.taken=d.minusHours(15).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+            cat.taken=dog.taken-60000;
+            c=new Curator(context,prefs,items);
+            expect(c.events.size()==1 && c.events.get(0).theme.equals(fixture("trip")),"Travel grouping");
+            List<Item> scale=new ArrayList<>();
+            for(int n=0;n<2000;n++)scale.add(item("sample"+n,d.minusMinutes(35L*n),fixture("cat"),55,n));
+            c=new Curator(context,prefs,scale);
+            expect(c.stories.stream().allMatch(g->g.items.size()<=16),"Story bounds");
+            expect(new Request(context,c,context.getString(R.string.example1),none).result.size()==2000,"Large query");
+            report.putString("checks",Integer.toString(checks));
+            finish(Activity.RESULT_OK,report);
+        } catch(Throwable error) {
+            report.putString("failure",android.util.Log.getStackTraceString(error));
+            finish(Activity.RESULT_CANCELED,report);
+        } finally {prefs.edit().clear().commit();}
+    }
+}
