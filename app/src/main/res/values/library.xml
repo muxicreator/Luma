@@ -1,0 +1,6 @@
+<resources>
+    <string name="month_pattern">yyyy年M月</string>
+    <string name="other">其他</string>
+    <string name="screens">截图</string>
+    <string name="screen_alt">截屏</string>
+</resources>
