@@ -189,41 +189,87 @@ abstract class Screen extends Activity {
         return v;
     }
 
-    View symbol(int type, int color) {
-        return new View(this) {
-            @Override protected void onDraw(Canvas c) {
-                c.translate(getWidth()/2f,getHeight()/2f);
-                c.scale(dp(24)/24f,dp(24)/24f);
-                Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-                p.setColor(color); p.setStrokeWidth(1.9f); p.setStrokeCap(Paint.Cap.ROUND);
-                p.setStyle(Paint.Style.STROKE);
-                if (type==0) {
-                    c.drawRoundRect(-10,-9,10,9,3,3,p);
-                    c.drawCircle(4,-3,1.5f,p);
-                    Path a=new Path(); a.moveTo(-9,5); a.lineTo(-4,-1); a.lineTo(1,5);
-                    a.lineTo(5,1); a.lineTo(9,5); c.drawPath(a,p);
-                } else if (type==1) {
-                    for(int j=0;j<4;j++) { c.drawRoundRect(1.8f,1.8f,9.5f,9.5f,2,2,p); c.rotate(90); }
-                } else if (type==2) {
-                    c.drawRoundRect(-10,-9,10,-4,2,2,p);
-                    c.drawRoundRect(-9,-4,9,9,2,2,p);
-                    c.drawLine(-3,1,3,1,p);
-                } else if(type==6) {
-                    Path bubble=new Path();
-                    bubble.moveTo(-8,9); bubble.lineTo(-8,4);
-                    bubble.quadTo(-14,-9,0,-9);bubble.quadTo(10,-9,10,-1);
-                    bubble.quadTo(10,8,-3,6);bubble.close();c.drawPath(bubble,p);
-                    c.drawLine(-3,-1,3,-1,p);
-                } else if(type==5) {
-                    c.drawCircle(0,0,9.6f,p);
-                    c.drawLine(0,-5,0,0,p); c.drawLine(0,0,4,2,p);
-                } else if(type==3) {
-                    c.drawCircle(-2,-2,7,p); c.drawLine(3,3,9,9,p);
-                } else {
-                    p.setStyle(Paint.Style.FILL);
-                    for(int j=-1;j<=1;j++) c.drawCircle(j*7,0,1.9f,p);
-                }
+    ImageView icon(int drawable,int color,int edge) {
+        ImageView v=new ImageView(this);
+        android.graphics.drawable.Drawable d=getDrawable(drawable).mutate();
+        d.setTint(color);
+        v.setImageDrawable(d);
+        v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        v.setMinimumWidth(dp(edge));
+        v.setMinimumHeight(dp(edge));
+        return v;
+    }
+
+    ImageView button(int drawable,int label,int color,Runnable run) {
+        ImageView v=icon(drawable,color,44);
+        shape(v,Color.TRANSPARENT,22);
+        v.setContentDescription(s(label));
+        click(v,run);
+        return v;
+    }
+
+    void tabs(LinearLayout parent,int[] ids,int current,java.util.function.IntConsumer choose) {
+        HorizontalScrollView scroll=new HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setFillViewport(true);
+        class TabRow extends LinearLayout {
+            final Paint marker=new Paint(Paint.ANTI_ALIAS_FLAG);
+            android.animation.ValueAnimator slide;
+            float center;
+            int selected=current;
+            TabRow() {
+                super(Screen.this);
+                marker.setColor(accent);
             }
-        };
+            float middle(int index) {
+                View label=getChildAt(index);
+                return (label.getLeft()+label.getRight())*.5f;
+            }
+            void move(int index) {
+                float from=slide!=null && slide.isRunning()?center:middle(selected);
+                if(slide!=null) slide.cancel();
+                selected=index;
+                slide=android.animation.ValueAnimator.ofFloat(from,middle(index));
+                slide.setDuration(230);
+                slide.setInterpolator(EASE);
+                slide.addUpdateListener(a->{center=(float)a.getAnimatedValue();invalidate();});
+                slide.start();
+            }
+            @Override protected void dispatchDraw(Canvas c) {
+                super.dispatchDraw(c);
+                float x=slide!=null && slide.isRunning()?center:middle(selected), y=getHeight()-dp(10);
+                c.drawRoundRect(x-dp(9),y,x+dp(9),y+dp(3),dp(2),dp(2),marker);
+            }
+        }
+        TabRow row=new TabRow();
+        row.setPadding(dp(6),0,dp(6),0);
+        scroll.addView(row);
+        parent.addView(scroll);
+        for(int n=0;n<ids.length;n++) {
+            int index=n;
+            TextView label=new TextView(this);
+            label.setText(ids[n]);
+            label.setTextSize(15);
+            label.setGravity(Gravity.CENTER);
+            label.setPadding(dp(14),0,dp(14),dp(10));
+            label.setSingleLine();
+            label.setSelected(n==current);
+            label.setTextColor(n==current?accent:muted);
+            label.setTypeface(Typeface.DEFAULT_BOLD);
+            shape(label,Color.TRANSPARENT,14);
+            add(row,label,WRAP,52,0);
+            click(label,()->{
+                if(label.isSelected())return;
+                for(int j=0;j<row.getChildCount();j++) {
+                    TextView child=(TextView)row.getChildAt(j);
+                    child.setSelected(child==label);
+                    child.setTextColor(child==label?accent:muted);
+                }
+                row.move(index);
+                scroll.smoothScrollTo(label.getLeft()-(scroll.getWidth()-label.getWidth())/2,0);
+                choose.accept(index);
+            });
+            if(current==index) label.post(()->scroll.scrollTo(label.getRight()+dp(6)-scroll.getWidth(),0));
+        }
     }
 }

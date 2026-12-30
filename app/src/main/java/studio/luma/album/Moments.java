@@ -17,7 +17,15 @@ final class Moments {
     final int mode;
     Moments(MainActivity activity) {a=activity;c=a.curator;mode=a.momentTab;}
     void show() {
-        a.chips(new int[]{highlights,portraits,events,bursts},mode,n->{a.momentTab=n;a.render();});
+        a.tabs(a.body,new int[]{highlights,portraits,events,bursts},mode,n->{
+            a.momentTab=n;
+            a.body.removeViewAt(1);
+            new Moments(a).groups();
+            a.arrive(a.body.getChildAt(1));
+        });
+        groups();
+    }
+    private void groups() {
         List<Group> groups=mode==0?c.stories:mode==1?c.people:mode==2?c.events:c.bursts;
         ListView list=new ListView(a);
         a.pad(list,16,2); list.setDivider(null); list.setDividerHeight(a.dp(12));

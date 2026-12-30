@@ -34,6 +34,13 @@ public class MainActivity extends Screen {
     Playback playback;
     int momentTab;
     private TextView status;
+    private boolean searching;
+    private GridView photoGrid;
+    private EditText query;
+    private Parcelable galleryState;
+    private static final int[] NAV_ICONS={R.drawable.ic_photos,R.drawable.ic_albums,
+        R.drawable.ic_organize,R.drawable.ic_time,R.drawable.ic_chat};
+    private static final int[] NAV_LABELS={gallery,albums,tidy,moments,assistant_tab};
     List<Item> items=new ArrayList<>();
     int page,filter,tab;
     final Assistant assistant=new Assistant(this);
@@ -84,12 +91,14 @@ public class MainActivity extends Screen {
     }
     @Override public void onBackPressed() { back(); }
     private void back() {
-        if (selection!=null) { selection=null; match=null; keyword=""; render(); }
+        if(searching) { endSearch(); return; }
+        if (selection!=null) { selection=null; match=null; keyword=""; navigate(); }
         else if (page!=0 || filter!=0 || !keyword.isEmpty()) go(0);
         else moveTaskToBack(true);
     }
     void go(int p) {
-        page=p; selection=null; match=null; filter=0; keyword=""; render();
+        if(filter!=0 || !keyword.isEmpty()) galleryState=null;
+        page=p; selection=null; match=null; filter=0; keyword=""; searching=false; navigate();
     }
     private boolean allowed(String p) { return checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED; }
     private void permission() {
@@ -243,7 +252,7 @@ public class MainActivity extends Screen {
         runOnUiThread(()->{
             if (ticket!=generation || (paused && !finish)) return;
             progress=message; indexing=!finish; retryIndex=finish && items.stream().anyMatch(i->i.labels==null || i.analysis==null);
-            if(!remote) status.setText(message);
+            if(!remote) showProgress(message);
             if(finish && !remote) {
                 if((page==1 || page==3) && selection==null) render();
                 else {
@@ -259,23 +268,37 @@ public class MainActivity extends Screen {
         playback=new Playback(this,title,items);
         playback.show(0);
     }
+    private void showProgress(String message) {
+        status.setText(message);
+        status.setVisibility(remote || indexing || paused || retryIndex ? View.VISIBLE : View.GONE);
+    }
+    private void navigate() {
+        getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(root.getWindowToken(),0);
+        layoutPage();
+        arrive(body);
+    }
     void render() {
         if(!ready) return;
         curator=new Curator(this,prefs,items);
-        root.removeAllViews(); adapter=null;
-        LinearLayout top=box(true);
-        pad(top,20,8); root.addView(top);
-        if(selection!=null) {
-            TextView arrow=text("‹",32,accent,true);
-            arrow.setContentDescription(s(back)); arrow.setOnClickListener(v->back());
-            add(top,arrow,40,48,0);
+        layoutPage();
+    }
+    private void layoutPage() {
+        if(!ready) return;
+        if(photoGrid!=null && photoGrid.getChildCount()>0 && Boolean.TRUE.equals(photoGrid.getTag())) {
+            galleryState=photoGrid.onSaveInstanceState();
         }
+        root.removeAllViews(); adapter=null; photoGrid=null; query=null;
+        LinearLayout top=box(true);
+        top.setPadding(dp(selection!=null?6:20),dp(10),dp(10),dp(8));
+        root.addView(top);
+        if(selection!=null) add(top,button(R.drawable.ic_back,back,ink,this::back),44,48,0);
         LinearLayout heading=box(false);
         add(top,heading,0,WRAP,1);
-        TextView h=text(selection!=null?selection:s(new int[]{title,albums,tidy,moments,assistant_name}[page]),selection==null?28:23,ink,true);
+        TextView h=text(selection!=null?selection:s(new int[]{title,albums,tidy,moments,assistant_name}[page]),selection==null?29:21,ink,true);
         h.setSingleLine(); h.setEllipsize(TextUtils.TruncateAt.END);
         heading.addView(h);
         if (page==0 && selection==null) {
+            gap(heading,2);
             int videos=0;
             for(Item i:items) if(i.video) videos++;
             heading.addView(text(s(full,items.size()-videos,videos)+(partial?"  ·  "+s(R.string.partial):""),13,muted,false));
@@ -297,11 +320,15 @@ public class MainActivity extends Screen {
                 if(!selected.isEmpty())play(selection,selected);
             }));gap(top,6);
         }
-        View dots=symbol(4,ink);
-        shape(dots,wash,22);
+        if(page==0 || selection!=null) {
+            add(top,button(R.drawable.ic_search,find,ink,this::beginSearch),44,44,0);
+        }
+        ImageView dots=icon(R.drawable.ic_more,ink,44);
+        shape(dots,Color.TRANSPARENT,22);
         dots.setContentDescription(s(more));
-        dots.setOnClickListener(v->menu(v));
+        click(dots,()->menu(dots));
         add(top,dots,44,44,0);
+        if(searching) searchBar(top);
         body=box(false);
         add(root,body,BOTH,0,1);
         status=text(remote?remoteProgress:progress,13,accent,false);
@@ -311,21 +338,34 @@ public class MainActivity extends Screen {
             else if(paused || retryIndex) { paused=false; load(); }
             else if(indexing) { paused=true; status.setText(s(resume)); }
         });
-        add(root,status,BOTH,34,0);
+        status.setBackgroundColor(tint);
+        pad(status,8,9);
+        add(root,status,BOTH,WRAP,0);
+        showProgress(remote?remoteProgress:progress);
+        View rule=new View(this);
+        rule.setBackgroundColor((ink&0xffffff)|0x18000000);
+        root.addView(rule,new LinearLayout.LayoutParams(BOTH,1));
         LinearLayout nav=box(true);
-        nav.setBackgroundColor(surface);
+        nav.setBackgroundColor(canvasColor);
         add(root,nav,BOTH,68,0);
         for(int pos:new int[]{0,1,3,4,2}) {
             final int which=pos;
             boolean on=page==pos;
             LinearLayout entry=box(false);
             entry.setGravity(Gravity.CENTER);
-            View icon=symbol(pos>=3?pos+2:pos,on?accent:muted);
-            if(on) shape(icon,tint,18);
-            add(entry,icon,62,33,0);
-            add(entry,text(s(new int[]{gallery,albums,tidy,moments,assistant_tab}[pos]),12,on?accent:muted,on),WRAP,WRAP,0);
+            entry.setSelected(on);
+            ImageView icon=icon(NAV_ICONS[pos],on?accent:muted,24);
+            add(entry,icon,30,26,0);
+            gap(entry,3);
+            add(entry,text(s(NAV_LABELS[pos]),12,on?accent:muted,on),WRAP,WRAP,0);
             add(nav,entry,0,BOTH,1);
-            entry.setOnClickListener(v->go(which));
+            click(entry,()->{
+                if(on && selection==null && filter==0 && !searching) {
+                    if(photoGrid!=null)photoGrid.smoothScrollToPosition(0);
+                    return;
+                }
+                go(which);
+            });
         }
         if(page==0 || selection!=null) gallery();
         else if(page==1) albums();
@@ -342,7 +382,7 @@ public class MainActivity extends Screen {
             if(id==appearance) choosePalette(index->{
                 prefs.edit().putInt("palette",index).apply();
                 applyPalette(index);
-                render();
+                layoutPage();
                 arrive(body);
             });
             if(id==refresh) { paused=false; load(); }
@@ -354,58 +394,81 @@ public class MainActivity extends Screen {
         pop.show();
     }
 
-    void chips(int[] ids,int current,java.util.function.IntConsumer choose) {
-        HorizontalScrollView sc=new HorizontalScrollView(this);
-        sc.setHorizontalScrollBarEnabled(false);
-        LinearLayout row=box(true);
-        pad(row,16,12); sc.addView(row); body.addView(sc);
-        for(int k=0;k<ids.length;k++) {
-            int ix=k;
-            TextView v=text(s(ids[k]),14,k==current?surface:muted,k==current);
-            shape(v,k==current?accent:wash,22);
-            pad(v,17,9);
-            v.setOnClickListener(x->choose.accept(ix));
-            row.addView(v); gap(row,7);
-            if (current==ix && ix>=3) sc.post(()->sc.fullScroll(View.FOCUS_RIGHT));
-        }
-    }
     void select(String name,Predicate<Item> p) {
-        selection=name; match=p; keyword=""; render();
+        selection=name; match=p; keyword=""; searching=false; navigate();
     }
-    private void gallery() {
+    private void beginSearch() {
+        searching=true;
+        layoutPage();
+        arrive(query);
+        query.requestFocus();
+        query.post(()->{
+            if(query!=null && query.hasFocus()) getSystemService(android.view.inputmethod.InputMethodManager.class)
+                .showSoftInput(query,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        });
+    }
+    private void endSearch() {
+        searching=false;
+        keyword="";
+        navigate();
+    }
+    private void searchBar(LinearLayout top) {
+        top.removeAllViews();
+        top.setPadding(dp(6),dp(10),dp(16),dp(8));
+        add(top,button(R.drawable.ic_back,back,ink,this::endSearch),44,48,0);
         LinearLayout bar=box(true);
-        shape(bar,wash,18);
-        pad(bar,14,0);
-        add(bar,symbol(3,muted),23,40,0);
-        gap(bar,8);
-        EditText query=new EditText(this);
+        shape(bar,wash,22);
+        bar.setPadding(dp(16),0,0,0);
+        query=new EditText(this);
         query.setText(keyword); query.setSingleLine(true); query.setHint(search);
         query.setBackground(null); query.setTextColor(ink); query.setHintTextColor(muted);
         query.setTextSize(15); query.setPadding(0,0,0,0);
         query.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
         add(bar,query,0,BOTH,1);
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(BOTH,dp(48));
-        lp.setMargins(dp(16),dp(8),dp(16),0); body.addView(bar,lp);
-        if(selection==null) chips(new int[]{all,photo,movies,screens,star},filter,n->{filter=n;render();});
-        else gap(body,12);
-        TextView hint=text(s(items.isEmpty()?empty:none),15,muted,false);
-        hint.setGravity(Gravity.CENTER); pad(hint,10,40);
-        body.addView(hint);
-        GridView grid=new GridView(this);
-        grid.setNumColumns(3); grid.setVerticalSpacing(dp(3)); grid.setHorizontalSpacing(dp(3));
-        pad(grid,5,0); grid.setVerticalScrollBarEnabled(true);
-        add(body,grid,BOTH,0,1);
-        adapter=new Gallery(hint);
-        grid.setAdapter(adapter);
-        grid.setOnItemClickListener((a,v,pos,id)->detail(((Gallery)a.getAdapter()).getItem(pos)));
+        ImageView clear=button(R.drawable.ic_close,clear_search,muted,()->query.setText(""));
+        clear.setVisibility(keyword.isEmpty()?View.INVISIBLE:View.VISIBLE);
+        add(bar,clear,44,44,0);
+        add(top,bar,0,46,1);
         query.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
             public void onTextChanged(CharSequence val,int start,int before,int count) {
                 keyword=val.toString();
-                if(adapter!=null) adapter.refresh();
+                clear.setVisibility(keyword.isEmpty()?View.INVISIBLE:View.VISIBLE);
+                if(adapter!=null) {
+                    adapter.refresh();
+                    photoGrid.setSelection(0);
+                }
             }
             public void afterTextChanged(Editable s) {}
         });
+    }
+    private void gallery() {
+        if(selection==null) tabs(body,new int[]{all,photo,movies,screens,star},filter,n->{
+            filter=n;
+            photoGrid.setTag(filter==0 && !searching);
+            galleryState=null;
+            adapter.refresh();
+            photoGrid.setSelection(0);
+            arrive(photoGrid);
+        });
+        else gap(body,8);
+        TextView hint=text(s(items.isEmpty()?empty:none),15,muted,false);
+        hint.setGravity(Gravity.CENTER); pad(hint,10,40);
+        body.addView(hint);
+        photoGrid=new GridView(this);
+        photoGrid.setTag(selection==null && filter==0 && !searching);
+        photoGrid.setNumColumns(GridView.AUTO_FIT);
+        photoGrid.setColumnWidth(dp(94));
+        photoGrid.setVerticalSpacing(dp(5)); photoGrid.setHorizontalSpacing(dp(5));
+        pad(photoGrid,12,0);
+        photoGrid.setVerticalScrollBarEnabled(false);
+        photoGrid.setDrawSelectorOnTop(true);
+        add(body,photoGrid,BOTH,0,1);
+        adapter=new Gallery(hint);
+        photoGrid.setAdapter(adapter);
+        if(Boolean.TRUE.equals(photoGrid.getTag()) && galleryState!=null)
+            photoGrid.onRestoreInstanceState(galleryState);
+        photoGrid.setOnItemClickListener((a,v,pos,id)->detail(((Gallery)a.getAdapter()).getItem(pos)));
     }
     private final class Gallery extends BaseAdapter {
         final List<Item> shown=new ArrayList<>();
@@ -437,13 +500,26 @@ public class MainActivity extends Screen {
         public View getView(int pos,View reuse,ViewGroup parent) {
             FrameLayout cell=(FrameLayout)reuse;
             if(cell==null) {
-                cell=new FrameLayout(MainActivity.this);
-                shape(cell,wash,6);
+                cell=new FrameLayout(MainActivity.this) {
+                    final Path clip=new Path();
+                    @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) {
+                        super.onSizeChanged(w,h,oldW,oldH);
+                        clip.reset();
+                        clip.addRoundRect(0,0,w,h,dp(10),dp(10),Path.Direction.CW);
+                    }
+                    @Override protected void dispatchDraw(Canvas canvas) {
+                        int save=canvas.save();
+                        canvas.clipPath(clip);
+                        super.dispatchDraw(canvas);
+                        canvas.restoreToCount(save);
+                    }
+                };
                 ImageView tile=new ImageView(MainActivity.this);
+                tile.setBackgroundColor(wash);
                 tile.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 cell.addView(tile,new FrameLayout.LayoutParams(BOTH,BOTH));
                 TextView badge=text("",11,WHITE,true);
-                shape(badge,0x930a201c,5); pad(badge,5,2);
+                shape(badge,0xa0212022,5); pad(badge,5,2);
                 FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(WRAP,WRAP,Gravity.END|Gravity.BOTTOM);
                 lp.setMargins(0,0,dp(5),dp(5)); cell.addView(badge,lp);
             }
@@ -463,6 +539,9 @@ public class MainActivity extends Screen {
     private String size(long bytes) {return Formatter.formatShortFileSize(this,bytes);}
     void thumb(ImageView v,Item i,int edge) {
         String id=i.key+"@"+edge;
+        if(id.equals(v.getTag()) && v.getDrawable() instanceof android.graphics.drawable.BitmapDrawable) return;
+        v.animate().cancel();
+        v.setAlpha(1f);
         v.setTag(id);
         Bitmap bitmap=cache.get(id);
         v.setImageBitmap(bitmap);
@@ -472,7 +551,12 @@ public class MainActivity extends Screen {
             try {
                 Bitmap value=db.thumb(i,edge);
                 if(edge<=384) cache.put(id,value);
-                runOnUiThread(()->{ if(id.equals(v.getTag())) v.setImageBitmap(value); });
+                runOnUiThread(()->{
+                    if(!id.equals(v.getTag()))return;
+                    v.setImageBitmap(value);
+                    v.setAlpha(0f);
+                    v.animate().alpha(1).setDuration(155).setInterpolator(EASE).start();
+                });
             } catch(Exception ignored) {
                 runOnUiThread(()->{
                     if (id.equals(v.getTag())) {
@@ -484,7 +568,15 @@ public class MainActivity extends Screen {
         });
     }
     private void albums() {
-        chips(new int[]{topics,months,dirs},tab,v->{tab=v;render();});
+        tabs(body,new int[]{topics,months,dirs},tab,v->{
+            tab=v;
+            body.removeViews(1,body.getChildCount()-1);
+            albumGrid();
+            arrive(body.getChildAt(1));
+        });
+        albumGrid();
+    }
+    private void albumGrid() {
         Map<String,List<Item>> groups=new LinkedHashMap<>();
         for(Item i:items) if(!i.hidden) {
             Set<String> keys=new LinkedHashSet<>();
@@ -752,7 +844,7 @@ public class MainActivity extends Screen {
             .setNegativeButton(cancel,null).setPositiveButton(send,(a,b)->{
                 if(preview!=null) preview.dismiss();
                 remote=true; stop=false;
-                remoteProgress=s(api_progress,0,list.size()); status.setText(remoteProgress);
+                remoteProgress=s(api_progress,0,list.size()); showProgress(remoteProgress);
                 requests.execute(()->describe(client,list));
             }).show();
     }
