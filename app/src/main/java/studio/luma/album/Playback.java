@@ -68,7 +68,7 @@ final class Playback {
         paused=false; started=false; toggle.setText(hold);
         int ticket=sequence;
         Item i=playlist.get(index);
-        position.setText((pos+1)+" / "+playlist.size()+"     "+i.day.substring(0,10)+(i.video?"   ▶":""));
+        position.setText(a.s(slide_position,pos+1,playlist.size(),i.day.substring(0,10),i.video?"   ▶":""));
         caption.setText(!i.caption.isEmpty()?i.caption:!i.note.isEmpty()?i.note:i.labels);
         if(i.video) {
             VideoView view=new VideoView(a);

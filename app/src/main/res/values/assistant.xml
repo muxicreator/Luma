@@ -28,14 +28,12 @@
     <string name="commit_confirm">%1$s，共 %2$d 项。仅更改拾光中的记录。</string>
     <string name="apply">确认</string>
     <string name="tag_action">添加标签「%1$s」</string>
-    <string name="album_action">归到相簿「%1$s」</string>
     <string name="query_title">助手找到的内容</string>
     <string name="no_request">指令没有可用的条件，请换个说法。</string>
     <string name="ask_confirm">确认这次整理</string>
     <string name="chat_not_ready">请先配置模型并输入一条指令</string>
     <string name="show_recent">最近的片段</string>
     <string name="undo_conflict">这些内容已发生变化，请重新选择。</string>
-    <string name="here">本次结果</string>
     <string name="cmd_ban">删除|删掉|清空|清理|上传|发送给|分享|移除|取消收藏|不要|除了|排除|不含|不包括|恢复|移到回收站</string>
     <string name="cmd_scope">这些|它们|刚才|上面|其中|这一批|这几张|这些结果</string>
     <string name="cmd_undo">撤销|撤回|取消上一步</string>
@@ -76,20 +74,11 @@
     <string name="cmd_autumn">秋天|秋季</string>
     <string name="cmd_winter">冬天|冬季</string>
     <string name="cmd_synonyms">海边:海滩,沙滩,海边,大海,海岸|沙滩:海滩,沙滩,海边|宠物:宠物,猫,狗|小猫:猫|猫咪:猫|小狗:狗|狗狗:狗|美食:食物,美食,餐食,用餐,蛋糕,饮料|风景:山,湖,海滩,天空,日落,风景,瀑布,河流,森林|烟火:烟火,烟花|花朵:花|落日:日落,夕阳|旅行:旅行,旅游,度假,旅途|旅游:旅行,旅游,度假,旅途</string>
-    <string name="cmd_actions">收藏|收起|标签|回忆</string>
     <string name="model_bad">模型未返回可用的筛选条件。未更改相册。</string>
     <string name="pending_tag">请用「」括起要添加的标签，例如「旅行」。</string>
     <string name="op_show">查看</string>
-    <string name="op_focus">挑选</string>
-    <string name="op_movie">播放回忆</string>
     <string name="op_tag">添加标签</string>
     <string name="assistant_name">拾光助手</string>
     <string name="confirm_header">即将%1$s</string>
-    <string name="undo_caption">已撤销</string>
-    <string name="chat_alt">换个问法</string>
-    <string name="chat_error">无法解析指令，请换个说法。</string>
-    <string name="updated_view">结果已更新</string>
-    <string name="chat_food">看看美食照片</string>
-    <string name="chat_pause">等待输入</string>
     <string name="cmd_filler">怎么样|是否|这组|请问</string>
 </resources>

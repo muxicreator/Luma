@@ -3,6 +3,9 @@ plugins { id 'com.android.application' version '9.0.1' }
 android {
     namespace 'studio.luma.album'
     compileSdk 35
+    packaging {
+        jniLibs.useLegacyPackaging = true
+    }
     defaultConfig {
         applicationId 'studio.luma.album'
         minSdk 29
