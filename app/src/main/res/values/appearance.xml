@@ -1,0 +1,8 @@
+<resources>
+    <string name="appearance">\u754c\u9762\u914d\u8272</string>
+    <string name="clay">\u6696\u74f7\u6731\u7802</string>
+    <string name="iris">\u96fe\u84dd\u975b\u9752</string>
+    <string name="noir">\u6df1\u58a8\u9999\u69df</string>
+    <string name="clear_search">\u6e05\u7a7a\u641c\u7d22</string>
+    <string name="find">\u641c\u7d22</string>
+</resources>

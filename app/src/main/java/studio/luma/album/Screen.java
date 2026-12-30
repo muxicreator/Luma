@@ -1,14 +1,86 @@
 package studio.luma.album;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.res.ColorStateList;
+import android.content.res.TypedArray;
+import android.graphics.drawable.RippleDrawable;
+import android.view.animation.PathInterpolator;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.view.*;
 import android.widget.*;
 
 abstract class Screen extends Activity {
-    static final int INK=0xff142f2b, GREEN=0xff126354, MUTED=0xff5c706b, BG=0xfff8f9f6,
-        MINT=0xffdfefe6, LIGHT=0xffebefea, WHITE=Color.WHITE, BOTH=-1, WRAP=-2;
+    static final int WHITE=Color.WHITE, BOTH=-1, WRAP=-2;
+    static final int[] STYLES={R.style.Theme,R.style.Iris,R.style.Noir};
+    static final int[] NAMES={R.string.clay,R.string.iris,R.string.noir};
+    static final PathInterpolator EASE=new PathInterpolator(.2f,0,.1f,1);
+    int palette,canvasColor,ink,muted,accent,onAccent,surface,wash,tint,sun,ridge;
+
+    void applyPalette(int index) {
+        palette=index;
+        setTheme(STYLES[index]);
+        TypedArray t=obtainStyledAttributes(R.styleable.Palette);
+        canvasColor=t.getColor(R.styleable.Palette_canvasColor,WHITE);
+        ink=t.getColor(R.styleable.Palette_inkColor,Color.BLACK);
+        muted=t.getColor(R.styleable.Palette_subtleInk,ink);
+        accent=t.getColor(R.styleable.Palette_accentColor,ink);
+        onAccent=t.getColor(R.styleable.Palette_onAccent,WHITE);
+        surface=t.getColor(R.styleable.Palette_surfaceColor,WHITE);
+        wash=t.getColor(R.styleable.Palette_washColor,surface);
+        tint=t.getColor(R.styleable.Palette_tintColor,wash);
+        sun=t.getColor(R.styleable.Palette_sunColor,accent);
+        ridge=t.getColor(R.styleable.Palette_ridgeColor,ink);
+        t.recycle();
+        Window window=getWindow();
+        window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(canvasColor));
+        window.setNavigationBarColor(canvasColor);
+        window.setStatusBarColor(canvasColor);
+        int flags=View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR|View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        View decor=window.getDecorView();
+        decor.setSystemUiVisibility(index==2?decor.getSystemUiVisibility()&~flags:decor.getSystemUiVisibility()|flags);
+    }
+
+    void choosePalette(java.util.function.IntConsumer select) {
+        LinearLayout panel=box(false);
+        pad(panel,16,16);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(R.string.appearance).setView(panel).create();
+        for(int j=0;j<STYLES.length;j++) {
+            int index=j;
+            LinearLayout row=box(true);
+            shape(row,index==palette?tint:Color.TRANSPARENT,16);
+            pad(row,16,12);
+            TypedArray colors=obtainStyledAttributes(STYLES[j],R.styleable.Palette);
+            for(int attr:new int[]{R.styleable.Palette_ridgeColor,R.styleable.Palette_sunColor,R.styleable.Palette_washColor}) {
+                View sample=new View(this);
+                shape(sample,colors.getColor(attr,ink),12);
+                add(row,sample,20,20,0);
+                gap(row,3);
+            }
+            colors.recycle();
+            gap(row,12);
+            add(row,text(s(NAMES[j]),16,ink,index==palette),0,WRAP,1);
+            if(index==palette) row.addView(text("\u2713",20,accent,true));
+            row.setSelected(index==palette);
+            click(row,()->{dialog.dismiss();if(index!=palette)select.accept(index);});
+            panel.addView(row);
+        }
+        dialog.show();
+    }
+
+    void click(View v,Runnable run) {
+        v.setForeground(new RippleDrawable(ColorStateList.valueOf((ink&0xffffff)|0x20000000),null,
+            new android.graphics.drawable.ColorDrawable(WHITE)));
+        v.setOnClickListener(x->run.run());
+        v.setFocusable(true);
+    }
+
+    void arrive(View v) {
+        v.setAlpha(.42f);
+        v.setTranslationY(dp(6));
+        v.animate().translationY(0).alpha(1).setDuration(210).setInterpolator(EASE).start();
+    }
 
     int dp(int n) { return Math.round(n*getResources().getDisplayMetrics().density); }
     String s(int id,Object... args) { return getString(id,args); }
@@ -41,18 +113,17 @@ abstract class Screen extends Activity {
         return v;
     }
     TextView action(String str, boolean primary, Runnable run) {
-        TextView v=text(str,15,primary?WHITE:GREEN,true);
-        shape(v,primary?GREEN:MINT,24);
-        pad(v,16,10);
+        TextView v=text(str,15,primary?onAccent:accent,true);
+        shape(v,primary?accent:tint,16);
+        pad(v,14,10);
         v.setGravity(Gravity.CENTER);
-        v.setMinHeight(dp(44));
-        v.setOnClickListener(x->run.run());
-        v.setFocusable(true);
+        v.setMinHeight(dp(48));
+        click(v,run);
         return v;
     }
     TextView title(LinearLayout v,String name) {
         gap(v,20);
-        TextView label = text(name,18,INK,true);
+        TextView label = text(name,17,ink,true);
         v.addView(label);
         gap(v,12);
         return label;
@@ -109,7 +180,7 @@ abstract class Screen extends Activity {
                     star.moveTo(0,-26);
                     for (int k=0;k<4;k++) {
                         star.quadTo(2,-2,24,0); star.lineTo(0,0); star.close();
-                        p.setColor(GREEN); c.drawPath(star,p); c.rotate(90);
+                        p.setColor(accent); c.drawPath(star,p); c.rotate(90);
                     }
                     c.restore();
                 }

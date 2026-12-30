@@ -53,6 +53,7 @@ public class MainActivity extends Screen {
         db=new Library(this);
         prefs=getSharedPreferences("options",MODE_PRIVATE);
         root=box(false);
+        applyPalette(prefs.getInt("palette",0));
         setContentView(root);
         if (Build.VERSION.SDK_INT>=30) {
             getWindow().setDecorFitsSystemWindows(false);
@@ -109,12 +110,12 @@ public class MainActivity extends Screen {
         logo.setImageResource(R.drawable.mark);
         add(panel,logo,48,48,0);
         gap(panel,10);
-        add(panel,text(s(app_name),17,GREEN,true),WRAP,WRAP,0);
+        add(panel,text(s(app_name),17,accent,true),WRAP,WRAP,0);
         gap(panel,20);
         add(panel,art(),BOTH,275,0);
         gap(panel,24);
-        add(panel,text(s(welcome),29,INK,true),WRAP,WRAP,0);
-        TextView copy=text(s(intro),16,MUTED,false);
+        add(panel,text(s(welcome),29,ink,true),WRAP,WRAP,0);
+        TextView copy=text(s(intro),16,muted,false);
         copy.setLineSpacing(dp(6),1);
         copy.setGravity(Gravity.CENTER);
         pad(copy,14,16);
@@ -122,9 +123,9 @@ public class MainActivity extends Screen {
         gap(panel,15);
         add(panel,action(s(authorize),true,this::permission),BOTH,54,0);
         gap(panel,14);
-        add(panel,text(s(access_tip),14,MUTED,false),WRAP,WRAP,0);
+        add(panel,text(s(access_tip),14,muted,false),WRAP,WRAP,0);
         if (prefs.getBoolean("asked",false)) {
-            TextView link=text(s(settings),14,GREEN,true);
+            TextView link=text(s(settings),14,accent,true);
             pad(link,10,12);
             link.setOnClickListener(x->settings());
             add(panel,link,WRAP,WRAP,0);
@@ -147,7 +148,7 @@ public class MainActivity extends Screen {
         }
         if (!ready || partial) {
             root.removeAllViews();
-            TextView wait=text(s(loading),16,GREEN,false);
+            TextView wait=text(s(loading),16,accent,false);
             wait.setGravity(Gravity.CENTER);
             add(root,wait,BOTH,BOTH,0);
         }
@@ -265,19 +266,19 @@ public class MainActivity extends Screen {
         LinearLayout top=box(true);
         pad(top,20,8); root.addView(top);
         if(selection!=null) {
-            TextView arrow=text("‹",32,GREEN,true);
+            TextView arrow=text("‹",32,accent,true);
             arrow.setContentDescription(s(back)); arrow.setOnClickListener(v->back());
             add(top,arrow,40,48,0);
         }
         LinearLayout heading=box(false);
         add(top,heading,0,WRAP,1);
-        TextView h=text(selection!=null?selection:s(new int[]{title,albums,tidy,moments,assistant_name}[page]),selection==null?28:23,INK,true);
+        TextView h=text(selection!=null?selection:s(new int[]{title,albums,tidy,moments,assistant_name}[page]),selection==null?28:23,ink,true);
         h.setSingleLine(); h.setEllipsize(TextUtils.TruncateAt.END);
         heading.addView(h);
         if (page==0 && selection==null) {
             int videos=0;
             for(Item i:items) if(i.video) videos++;
-            heading.addView(text(s(full,items.size()-videos,videos)+(partial?"  ·  "+s(R.string.partial):""),13,MUTED,false));
+            heading.addView(text(s(full,items.size()-videos,videos)+(partial?"  ·  "+s(R.string.partial):""),13,muted,false));
         }
         if (s(hidden).equals(selection) && items.stream().anyMatch(i->i.hidden)) {
             top.addView(action(s(unfold),false,()->new AlertDialog.Builder(this)
@@ -296,14 +297,14 @@ public class MainActivity extends Screen {
                 if(!selected.isEmpty())play(selection,selected);
             }));gap(top,6);
         }
-        View dots=symbol(4,INK);
-        shape(dots,LIGHT,22);
+        View dots=symbol(4,ink);
+        shape(dots,wash,22);
         dots.setContentDescription(s(more));
         dots.setOnClickListener(v->menu(v));
         add(top,dots,44,44,0);
         body=box(false);
         add(root,body,BOTH,0,1);
-        status=text(remote?remoteProgress:progress,13,GREEN,false);
+        status=text(remote?remoteProgress:progress,13,accent,false);
         status.setGravity(Gravity.CENTER);
         status.setOnClickListener(v->{
             if(remote){ stop=true; status.setText(s(stopping)); }
@@ -312,17 +313,17 @@ public class MainActivity extends Screen {
         });
         add(root,status,BOTH,34,0);
         LinearLayout nav=box(true);
-        nav.setBackgroundColor(WHITE);
+        nav.setBackgroundColor(surface);
         add(root,nav,BOTH,68,0);
         for(int pos:new int[]{0,1,3,4,2}) {
             final int which=pos;
             boolean on=page==pos;
             LinearLayout entry=box(false);
             entry.setGravity(Gravity.CENTER);
-            View icon=symbol(pos>=3?pos+2:pos,on?GREEN:MUTED);
-            if(on) shape(icon,MINT,18);
+            View icon=symbol(pos>=3?pos+2:pos,on?accent:muted);
+            if(on) shape(icon,tint,18);
             add(entry,icon,62,33,0);
-            add(entry,text(s(new int[]{gallery,albums,tidy,moments,assistant_tab}[pos]),12,on?GREEN:MUTED,on),WRAP,WRAP,0);
+            add(entry,text(s(new int[]{gallery,albums,tidy,moments,assistant_tab}[pos]),12,on?accent:muted,on),WRAP,WRAP,0);
             add(nav,entry,0,BOTH,1);
             entry.setOnClickListener(v->go(which));
         }
@@ -334,10 +335,16 @@ public class MainActivity extends Screen {
     }
     private void menu(View anchor) {
         PopupMenu pop=new PopupMenu(this,anchor);
-        for(int res:new int[]{refresh,access,settings,configure})
+        for(int res:new int[]{appearance,refresh,access,settings,configure})
             pop.getMenu().add(0,res,0,res);
         pop.setOnMenuItemClickListener(m->{
             int id=m.getItemId();
+            if(id==appearance) choosePalette(index->{
+                prefs.edit().putInt("palette",index).apply();
+                applyPalette(index);
+                render();
+                arrive(body);
+            });
             if(id==refresh) { paused=false; load(); }
             if(id==access) permission();
             if(id==settings) settings();
@@ -354,8 +361,8 @@ public class MainActivity extends Screen {
         pad(row,16,12); sc.addView(row); body.addView(sc);
         for(int k=0;k<ids.length;k++) {
             int ix=k;
-            TextView v=text(s(ids[k]),14,k==current?WHITE:MUTED,k==current);
-            shape(v,k==current?GREEN:LIGHT,22);
+            TextView v=text(s(ids[k]),14,k==current?surface:muted,k==current);
+            shape(v,k==current?accent:wash,22);
             pad(v,17,9);
             v.setOnClickListener(x->choose.accept(ix));
             row.addView(v); gap(row,7);
@@ -367,13 +374,13 @@ public class MainActivity extends Screen {
     }
     private void gallery() {
         LinearLayout bar=box(true);
-        shape(bar,LIGHT,18);
+        shape(bar,wash,18);
         pad(bar,14,0);
-        add(bar,symbol(3,MUTED),23,40,0);
+        add(bar,symbol(3,muted),23,40,0);
         gap(bar,8);
         EditText query=new EditText(this);
         query.setText(keyword); query.setSingleLine(true); query.setHint(search);
-        query.setBackground(null); query.setTextColor(INK); query.setHintTextColor(MUTED);
+        query.setBackground(null); query.setTextColor(ink); query.setHintTextColor(muted);
         query.setTextSize(15); query.setPadding(0,0,0,0);
         query.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
         add(bar,query,0,BOTH,1);
@@ -381,7 +388,7 @@ public class MainActivity extends Screen {
         lp.setMargins(dp(16),dp(8),dp(16),0); body.addView(bar,lp);
         if(selection==null) chips(new int[]{all,photo,movies,screens,star},filter,n->{filter=n;render();});
         else gap(body,12);
-        TextView hint=text(s(items.isEmpty()?empty:none),15,MUTED,false);
+        TextView hint=text(s(items.isEmpty()?empty:none),15,muted,false);
         hint.setGravity(Gravity.CENTER); pad(hint,10,40);
         body.addView(hint);
         GridView grid=new GridView(this);
@@ -431,7 +438,7 @@ public class MainActivity extends Screen {
             FrameLayout cell=(FrameLayout)reuse;
             if(cell==null) {
                 cell=new FrameLayout(MainActivity.this);
-                shape(cell,LIGHT,6);
+                shape(cell,wash,6);
                 ImageView tile=new ImageView(MainActivity.this);
                 tile.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 cell.addView(tile,new FrameLayout.LayoutParams(BOTH,BOTH));
@@ -492,7 +499,7 @@ public class MainActivity extends Screen {
         List<String> keys=new ArrayList<>(groups.keySet());
         if(tab!=1) keys.sort(Comparator.comparingInt((String k)->groups.get(k).size()).reversed());
         if(keys.isEmpty()) {
-            TextView h=text(s(items.isEmpty()?empty:empty_topics),15,MUTED,false); pad(h,20,24); body.addView(h); return;
+            TextView h=text(s(items.isEmpty()?empty:empty_topics),15,muted,false); pad(h,20,24); body.addView(h); return;
         }
         GridView grid=new GridView(this);
         grid.setNumColumns(2); grid.setHorizontalSpacing(dp(12)); grid.setVerticalSpacing(dp(16));
@@ -507,8 +514,8 @@ public class MainActivity extends Screen {
                     cell=box(false);
                     ImageView tile=new ImageView(MainActivity.this);
                     tile.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                    shape(tile,LIGHT,15); add(cell,tile,BOTH,125,0);
-                    TextView name=text("",16,INK,true);
+                    shape(tile,wash,15); add(cell,tile,BOTH,125,0);
+                    TextView name=text("",16,ink,true);
                     name.setSingleLine(); name.setEllipsize(TextUtils.TruncateAt.END);
                     pad(name,2,5); cell.addView(name);
                 }
@@ -534,9 +541,9 @@ public class MainActivity extends Screen {
 
     private void row(LinearLayout panel,int label,String extra,Runnable run) {
         LinearLayout line=box(true);
-        shape(line,WHITE,16); pad(line,16,15);
-        add(line,text(s(label),16,INK,true),0,WRAP,1);
-        TextView value=text(extra+"   ›",15,GREEN,false);
+        shape(line,surface,16); pad(line,16,15);
+        add(line,text(s(label),16,ink,true),0,WRAP,1);
+        TextView value=text(extra+"   ›",15,accent,false);
         value.setMaxWidth(getResources().getDisplayMetrics().widthPixels/2);
         value.setSingleLine(); value.setEllipsize(TextUtils.TruncateAt.END);
         line.addView(value);
@@ -569,13 +576,13 @@ public class MainActivity extends Screen {
         shape(hero,0xff114e45,24);
         pad(hero,20,20); panel.addView(hero);
         hero.addView(text(s(review),21,WHITE,true)); gap(hero,7);
-        hero.addView(text(checking?s(dupcheck):groups.isEmpty()?s(badHash?dup_fail:no_dupes):s(dupinfo,groups.size(),size(bytes)),15,MINT,false));
+        hero.addView(text(checking?s(dupcheck):groups.isEmpty()?s(badHash?dup_fail:no_dupes):s(dupinfo,groups.size(),size(bytes)),15,WHITE,false));
         if(!checking && !groups.isEmpty()) {
             gap(hero,15);
             LinearLayout line=box(true);
             for(int j=0;j<Math.min(3,groups.size());j++) {
                 ImageView v=new ImageView(this);
-                shape(v,MINT,10); v.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                shape(v,tint,10); v.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 thumb(v,groups.get(j).get(0),384);
                 add(line,v,51,51,0); gap(line,6);
             }
@@ -588,7 +595,7 @@ public class MainActivity extends Screen {
         row(panel,big,size(videoSize),()->select(s(big),i->!i.hidden && i.video));
         row(panel,hidden,s(count,archived),()->select(s(hidden),i->i.hidden));
         title(panel,s(ai));
-        panel.addView(text(s(aihint),14,MUTED,false)); gap(panel,12);
+        panel.addView(text(s(aihint),14,muted,false)); gap(panel,12);
         row(panel,configure,prefs.getString("model",""),this::configure);
         row(panel,batch,"",this::batch);
         row(panel,result,s(count,captions),()->select(s(result),i->!i.hidden && !i.caption.isEmpty()));
@@ -609,19 +616,19 @@ public class MainActivity extends Screen {
                 LinearLayout line=box(true); pad(line,0,9);
                 ImageView pic=new ImageView(MainActivity.this);
                 pic.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                shape(pic,LIGHT,12); thumb(pic,g.get(0),384);
+                shape(pic,wash,12); thumb(pic,g.get(0),384);
                 add(line,pic,64,64,0); gap(line,12);
                 LinearLayout name=box(false);
-                name.addView(text(s(groupcount,g.size()),16,INK,true));
-                TextView info=text(size(g.get(0).bytes)+"  ·  "+g.get(0).name,13,MUTED,false);
+                name.addView(text(s(groupcount,g.size()),16,ink,true));
+                TextView info=text(size(g.get(0).bytes)+"  ·  "+g.get(0).name,13,muted,false);
                 info.setSingleLine(); info.setEllipsize(TextUtils.TruncateAt.END);
                 name.addView(info); add(line,name,0,WRAP,1);
-                line.addView(text(" ›",20,GREEN,true));
+                line.addView(text(" ›",20,accent,true));
                 return line;
             }
         });
         add(outer,list,BOTH,Math.min(310,groups.size()*86),0);
-        outer.addView(text(s(foldhelp),14,MUTED,false));
+        outer.addView(text(s(foldhelp),14,muted,false));
         AlertDialog d=new AlertDialog.Builder(this).setTitle(review).setView(outer).setNegativeButton(cancel,null)
             .setPositiveButton(fold,(a,b)->{
                 db.setHidden(copies,true);
@@ -646,17 +653,17 @@ public class MainActivity extends Screen {
         pad(panel,16,16);
         ImageView pic=new ImageView(this);
         pic.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        shape(pic,LIGHT,14); add(panel,pic,BOTH,245,0); thumb(pic,i,1024);
+        shape(pic,wash,14); add(panel,pic,BOTH,245,0); thumb(pic,i,1024);
         pic.setOnClickListener(v->open(i));
         gap(panel,12);
-        panel.addView(text(i.name,16,INK,true));
-        panel.addView(text(i.day+"  ·  "+size(i.bytes)+"  ·  "+i.folder,13,MUTED,false));
+        panel.addView(text(i.name,16,ink,true));
+        panel.addView(text(i.day+"  ·  "+size(i.bytes)+"  ·  "+i.folder,13,muted,false));
         gap(panel,10);
-        panel.addView(text(i.labels==null?s(pending):i.labels.isEmpty()?s(unknown):i.labels,15,GREEN,true));
-        if(i.video) panel.addView(text(s(vid_note),12,MUTED,false));
+        panel.addView(text(i.labels==null?s(pending):i.labels.isEmpty()?s(unknown):i.labels,15,accent,true));
+        if(i.video) panel.addView(text(s(vid_note),12,muted,false));
         new Moments(this).controls(panel,i);
-        if(!i.note.isEmpty()) panel.addView(text(i.note,15,GREEN,false));
-        if(!i.caption.isEmpty()) panel.addView(text(i.caption,15,INK,false));
+        if(!i.note.isEmpty()) panel.addView(text(i.note,15,accent,false));
+        if(!i.caption.isEmpty()) panel.addView(text(i.caption,15,ink,false));
         gap(panel,15);
         LinearLayout row=box(true); panel.addView(row);
         add(row,action(s(i.video?play:open),true,()->open(i)),0,WRAP,1);
@@ -681,7 +688,7 @@ public class MainActivity extends Screen {
     EditText field(LinearLayout form,String hint,String value) {
         EditText input=new EditText(this);
         input.setSingleLine(true); input.setHint(hint); input.setText(value); input.setTextSize(15);
-        input.setTextColor(INK); input.setHintTextColor(MUTED);
+        input.setTextColor(ink); input.setHintTextColor(muted);
         add(form,input,BOTH,56,0);
         return input;
     }
@@ -698,7 +705,7 @@ public class MainActivity extends Screen {
 
     void configure() {
         LinearLayout form=box(false); pad(form,20,12);
-        form.addView(text(s(connect),14,MUTED,false));
+        form.addView(text(s(connect),14,muted,false));
         EditText url=field(form,s(endpoint),prefs.getString("url",""));
         url.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
         EditText modelName=field(form,s(model),prefs.getString("model",""));

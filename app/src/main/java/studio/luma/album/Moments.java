@@ -25,7 +25,7 @@ final class Moments {
         if(groups.isEmpty() || mode==1 || mode==3) {
             int msg=groups.isEmpty()?(a.indexing?working:new int[]{empty_story,empty_people,empty_event,empty_burst}[mode]):
                 mode==1?person_info:burst_explain;
-            TextView note=a.text(a.s(msg),14,MUTED,false);
+            TextView note=a.text(a.s(msg),14,a.muted,false);
             a.pad(note,6,8); list.addHeaderView(note,null,false);
         }
         a.add(a.body,list,BOTH,0,1);
@@ -42,7 +42,7 @@ final class Moments {
     private ImageView image(Item i,int radius) {
         ImageView img=new ImageView(a);
         img.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        a.shape(img,LIGHT,radius); a.thumb(img,i,384);
+        a.shape(img,a.wash,radius); a.thumb(img,i,384);
         return img;
     }
     private View story(Group g) {
@@ -64,7 +64,7 @@ final class Moments {
         LinearLayout labels=a.box(false);
         TextView name=a.text(g.title,19,WHITE,true);
         name.setSingleLine(); name.setEllipsize(TextUtils.TruncateAt.END); labels.addView(name);
-        labels.addView(a.text(a.s(story_meta,g.items.get(0).day.substring(0,10),n),13,MINT,false));
+        labels.addView(a.text(a.s(story_meta,g.items.get(0).day.substring(0,10),n),13,WHITE,false));
         a.add(footer,labels,0,WRAP,1);
         footer.addView(a.action("▶  "+a.s(watch),false,()->a.play(g.title,g.items)));
         panel.addView(footer);
@@ -73,22 +73,22 @@ final class Moments {
     }
     private View line(Group g) {
         LinearLayout card=a.box(false);
-        a.shape(card,WHITE,17); a.pad(card,12,12);
+        a.shape(card,a.surface,17); a.pad(card,12,12);
         LinearLayout line=a.box(true);
         Item i=g.items.get(0);
         ImageView tile=mode==1?portrait(g):image(i,12);
         a.add(line,tile,72,72,0); a.gap(line,12);
         LinearLayout info=a.box(false);
         String label=mode==3?a.s(best)+"  ·  "+i.name:g.title;
-        TextView name=a.text(label,16,INK,true);
+        TextView name=a.text(label,16,a.ink,true);
         name.setSingleLine(); name.setEllipsize(TextUtils.TruncateAt.END); info.addView(name);
-        info.addView(a.text(a.s(group_meta,i.day.substring(0,10),g.items.size()),13,MUTED,false));
-        if(mode==3) info.addView(a.text(a.s(score,i.analysis.score),14,GREEN,true));
+        info.addView(a.text(a.s(group_meta,i.day.substring(0,10),g.items.size()),13,a.muted,false));
+        if(mode==3) info.addView(a.text(a.s(score,i.analysis.score),14,a.accent,true));
         a.add(line,info,0,WRAP,1);
         if(mode!=3) line.addView(a.action(a.s(mode==1?edit_group:rename),false,()->{
             if(mode==1) manage(g); else rename(g,false);
         }));
-        else line.addView(a.text(" ›",22,GREEN,true));
+        else line.addView(a.text(" ›",22,a.accent,true));
         card.addView(line);
         if(mode==3) {
             a.gap(card,12);
@@ -106,7 +106,7 @@ final class Moments {
         return card;
     }
     private ImageView portrait(Group g) {
-        ImageView tile=new ImageView(a); a.shape(tile,LIGHT,40);
+        ImageView tile=new ImageView(a); a.shape(tile,a.wash,40);
         tile.setScaleType(ImageView.ScaleType.CENTER_CROP);
         Item item=g.items.get(0);
         Analysis.Portrait p=item.analysis.faces.stream().filter(face->face.person.equals(g.id)).findFirst().get();
@@ -175,8 +175,8 @@ final class Moments {
         if(g!=null) {
             Analysis r=i.analysis;
             String summary=a.s(quality,r.detail,r.light)+(r.expression>=0?"   "+a.s(face_score,r.expression):"");
-            panel.addView(a.text(summary,14,MUTED,false));a.gap(panel,6);
-            if(c.isPick(i)) panel.addView(a.text("★  "+a.s(best)+"  ·  "+a.s(score,r.score),16,GREEN,true));
+            panel.addView(a.text(summary,14,a.muted,false));a.gap(panel,6);
+            if(c.isPick(i)) panel.addView(a.text("★  "+a.s(best)+"  ·  "+a.s(score,r.score),16,a.accent,true));
             else panel.addView(a.action(a.s(switch_best)+"  ·  "+a.s(score,r.score),false,()->{
                 a.prefs.edit().putString(g.id,i.key).apply();
                 a.preview.dismiss(); a.render(); a.toast(a.s(preferred));

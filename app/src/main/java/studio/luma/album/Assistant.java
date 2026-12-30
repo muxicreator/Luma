@@ -43,19 +43,19 @@ final class Assistant {
         a.add(a.body,scroll,BOTH,0,1);
         stream=a.box(false); a.pad(stream,16,8); scroll.addView(stream);
         if(history.isEmpty()) {
-            TextView intro=a.text(a.s(ask),24,INK,true); a.pad(intro,4,8); stream.addView(intro);
-            TextView hint=a.text(a.s(local_chat),14,MUTED,false); a.pad(hint,4,6);stream.addView(hint);
+            TextView intro=a.text(a.s(ask),24,a.ink,true); a.pad(intro,4,8); stream.addView(intro);
+            TextView hint=a.text(a.s(local_chat),14,a.muted,false); a.pad(hint,4,6);stream.addView(hint);
             a.gap(stream,16);
             for(int res:new int[]{example1,example2,example3,example4}) {
                 TextView example=a.action(a.s(res),false,()->send(a.s(res),false));
-                a.shape(example,WHITE,16); example.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+                a.shape(example,a.surface,16); example.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
                 stream.addView(example); a.gap(stream,10);
             }
         } else {
             for(int j=0;j<history.size();j++) {
                 boolean mine=j%2==0;
-                TextView bubble=a.text(history.get(j),16,mine?WHITE:INK,false);
-                a.shape(bubble,mine?GREEN:WHITE,16);a.pad(bubble,14,11);
+                TextView bubble=a.text(history.get(j),16,mine?a.onAccent:a.ink,false);
+                a.shape(bubble,mine?a.accent:a.surface,16);a.pad(bubble,14,11);
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(WRAP,WRAP);
                 lp.gravity=mine?Gravity.END:Gravity.START;
                 bubble.setMaxWidth((int)(a.getResources().getDisplayMetrics().widthPixels*.82));
@@ -76,8 +76,8 @@ final class Assistant {
         a.body.addView(tray);
         LinearLayout bar=a.box(true);a.pad(bar,14,4);
         input=new EditText(a);
-        input.setSingleLine();input.setHint(ask_hint);input.setHintTextColor(MUTED);
-        input.setTextColor(INK);input.setTextSize(15);a.shape(input,WHITE,18);a.pad(input,12,8);
+        input.setSingleLine();input.setHint(ask_hint);input.setHintTextColor(a.muted);
+        input.setTextColor(a.ink);input.setTextSize(15);a.shape(input,a.surface,18);a.pad(input,12,8);
         input.setImeOptions(EditorInfo.IME_ACTION_SEND);
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(240)});
         input.setOnEditorActionListener((v,id,e)->{
@@ -100,7 +100,7 @@ final class Assistant {
         for(int k=0;k<Math.min(4,r.result.size());k++){
             Item i=r.result.get(k);
             ImageView v=new ImageView(a);v.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            a.shape(v,LIGHT,10);a.thumb(v,i,384);
+            a.shape(v,a.wash,10);a.thumb(v,i,384);
             v.setOnClickListener(x->a.detail(i));
             a.add(row,v,72,72,0);a.gap(row,5);
         }
