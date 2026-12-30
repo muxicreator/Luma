@@ -36,6 +36,8 @@ public class MainActivity extends Screen {
     Playback playback;
     int momentTab;
     private TextView status;
+    private View navigation;
+    private boolean typing;
     private boolean searching;
     private GridView photoGrid;
     private EditText query;
@@ -78,6 +80,10 @@ public class MainActivity extends Screen {
             root.setOnApplyWindowInsetsListener((v,in)->{
                 Insets safe=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
                 v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+                if(orbit) {
+                    typing=in.isVisible(WindowInsets.Type.ime());
+                    adjustAssistant();
+                }
                 return in;
             });
         }
@@ -425,9 +431,10 @@ public class MainActivity extends Screen {
         rule.setBackgroundColor((ink&0xffffff)|0x18000000);
         if(!orbit)root.addView(rule,new LinearLayout.LayoutParams(BOTH,1));
         LinearLayout nav=box(true);
+        navigation=nav;
+        if(orbit && page==4 && selection!=null)nav.setVisibility(View.GONE);
         nav.setBackgroundColor(canvasColor);
         add(root,nav,BOTH,orbit?62:68,0);
-        if(orbit && page==4 && (assistant.conversation() || selection!=null))nav.setVisibility(View.GONE);
         for(int pos:orbit?new int[]{0,1,4,3,2}:new int[]{0,1,3,4,2}) {
             final int which=pos;
             boolean on=page==pos;
@@ -451,8 +458,13 @@ public class MainActivity extends Screen {
         if(selection!=null) gallery();
         else if(page==1) albums();
         else if(page==3) new Moments(this).show();
-        else if(page==4) {assistant.refresh();assistant.show();}
+        else if(page==4) {assistant.refresh();assistant.show();adjustAssistant();}
         else organize();
+    }
+    private void adjustAssistant() {
+        if(!orbit || page!=4 || selection!=null || navigation==null)return;
+        navigation.setVisibility(typing || assistant.conversation()?View.GONE:View.VISIBLE);
+        assistant.orbit.typing(typing);
     }
     private void chooseTheme() {
         new AlertDialog.Builder(this).setTitle(appearance)

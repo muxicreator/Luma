@@ -1,7 +1,6 @@
 package studio.luma.album;
 
 import android.app.AlertDialog;
-import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.text.*;
 import android.view.*;
@@ -28,6 +27,10 @@ final class OrbitAssistant {
 
     OrbitAssistant(MainActivity a,Assistant chat){this.a=a;this.chat=chat;}
 
+    void typing(boolean active) {
+        if(ideas!=null)ideas.setVisibility(active?View.GONE:View.VISIBLE);
+    }
+
     void show(List<String> history,Request result) {
         ideas=null;
         ScrollView scroll=new ScrollView(a);
@@ -39,12 +42,13 @@ final class OrbitAssistant {
         core=new OrbitView(a);
         if(history.isEmpty()) {
             a.add(panel,new Space(a),1,0,.4f);
-            a.add(panel,core,BOTH,a.getResources().getConfiguration().screenHeightDp<760?153:196,0);
+            int screen=a.getResources().getConfiguration().screenHeightDp;
+            a.add(panel,core,BOTH,Math.min(196,Math.max(122,screen-626)),0);
             TextView greeting=a.text(a.s(orbit_hello),25,a.ink,false);
             greeting.setGravity(Gravity.CENTER);
             greeting.setLetterSpacing(.012f);
             panel.addView(greeting);
-            a.gap(panel,22);
+            a.gap(panel,screen<790?12:22);
             a.add(panel,new Space(a),1,0,.45f);
             ideas=a.box(false);
             a.pad(ideas,22,0);
@@ -92,7 +96,8 @@ final class OrbitAssistant {
             if(list.size()>=10)break;
         }
         if(month.isEmpty())add(list,a.s(recent_prompt),a.curator.highlights(photos.subList(0,Math.min(100,photos.size())),12),true);
-        if(list.size()<4)add(list,a.s(example2),new Request(a,a.curator,a.s(example2),Collections.emptyList()).result,false);
+        if(list.size()<4)add(list,a.s(example2),a.items.stream().filter(i->!i.hidden && i.video)
+            .sorted(Comparator.comparingLong((Item i)->i.bytes).reversed()).collect(Collectors.toList()),false);
         return list;
     }
     private void add(List<Idea> list,String title,List<Item> items,boolean highlights) {
@@ -132,7 +137,7 @@ final class OrbitAssistant {
             LinearLayout row=a.box(true);
             FrameLayout stack=new FrameLayout(a);
             List<Item> covers=new ArrayList<>();
-            for(Item i:idea.items)if(!used.contains(Curator.identity(i))) {
+            for(Item i:idea.items)if(!used.contains(Curator.identity(i)) && !reserved(i,idea,list)) {
                 covers.add(i);if(covers.size()==2)break;
             }
             for(Item i:idea.items) {
@@ -159,8 +164,12 @@ final class OrbitAssistant {
             a.gap(row,6);
             a.add(row,a.icon(R.drawable.ic_arrow,0xff8fa5bc,19),19,19,0);
             a.click(row,()->chat.present(idea.title,idea.items,idea.highlights));
-            a.add(ideas,row,BOTH,74,0);
+            a.add(ideas,row,BOTH,a.getResources().getConfiguration().screenHeightDp<790?65:74,0);
         }
+    }
+    private boolean reserved(Item photo,Idea idea,List<Idea> all) {
+        for(Idea other:all)if(other.items.size()<=2 && idea.items.size()>2 && other.items.contains(photo))return true;
+        return false;
     }
     private GradientDrawable rim(int radius,int stroke) {
         GradientDrawable d=new GradientDrawable();

@@ -36,8 +36,11 @@ final class Assistant {
         Map<String,Item> active=new HashMap<>();
         for(Item i:a.items)active.put(i.key,i);
         if(request!=null) {
+            int count=request.result.size();
             request.result.replaceAll(i->active.get(i.key));
             request.result.removeIf(i->i==null || i.hidden);
+            if(request.result.size()!=count && request.action==op_show)
+                history.set(history.size()-1,a.s(request.pick?selected_n:found,request.result.size()));
         }
         if(!active.keySet().containsAll(last))invalidate();
     }

@@ -52,7 +52,7 @@ final class OrbitView extends View {
         c.scale(scale,scale);
         paint.setStyle(Paint.Style.FILL);
         paint.setShader(glow);paint.setAlpha(255);
-        c.drawCircle(0,0,96,paint);
+        c.drawRect(-96,-96,96,96,paint);
         c.rotate((float)(phase*14));
         paint.setShader(silk);
         paint.setStyle(Paint.Style.STROKE);
