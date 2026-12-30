@@ -137,6 +137,12 @@ abstract class Screen extends Activity {
                     c.drawRoundRect(-10,-9,10,-4,2,2,p);
                     c.drawRoundRect(-9,-4,9,9,2,2,p);
                     c.drawLine(-3,1,3,1,p);
+                } else if(type==6) {
+                    Path bubble=new Path();
+                    bubble.moveTo(-8,9); bubble.lineTo(-8,4);
+                    bubble.quadTo(-14,-9,0,-9);bubble.quadTo(10,-9,10,-1);
+                    bubble.quadTo(10,8,-3,6);bubble.close();c.drawPath(bubble,p);
+                    c.drawLine(-3,-1,3,-1,p);
                 } else if(type==5) {
                     c.drawCircle(0,0,9.6f,p);
                     c.drawLine(0,-5,0,0,p); c.drawLine(0,0,4,2,p);

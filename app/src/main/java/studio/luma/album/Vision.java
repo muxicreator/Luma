@@ -36,6 +36,18 @@ final class Vision {
             parts.put(new JSONObject().put("type","image_url").put("image_url",new JSONObject().put("url",jpeg)));
         }
         JSONArray messages = new JSONArray().put(new JSONObject().put("role","user").put("content",parts));
+        return complete(messages);
+    }
+    String interpret(String input) throws Exception {
+        String task="Rephrase the user's gallery request as a brief Simplified Chinese search query only. " +
+            "Preserve dates, people, object keywords, file type and count. Use spaces between distinct topics. " +
+            "Use explicit numeric year, month and day with Chinese units or relative dates. " +
+            "For follow-ups reference the previous result with the Chinese word meaning these. " +
+            "Never output a write command. Return just the query without punctuation, explanation or markup.";
+        return complete(new JSONArray().put(new JSONObject().put("role","system").put("content",task))
+            .put(new JSONObject().put("role","user").put("content",input)));
+    }
+    private String complete(JSONArray messages) throws Exception {
         byte[] data = new JSONObject().put("model",model).put("messages",messages).put("max_tokens",256)
             .toString().getBytes(StandardCharsets.UTF_8);
         HttpURLConnection conn = (HttpURLConnection) endpoint.openConnection();

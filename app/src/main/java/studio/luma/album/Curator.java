@@ -18,6 +18,7 @@ final class Curator {
     final Map<String,Group> persons=new LinkedHashMap<>(),byBurst=new HashMap<>(),byEvent=new HashMap<>();
     final Map<String,String> names=new HashMap<>();
     final List<Item> pool=new ArrayList<>();
+    final List<Item> all;
     final Context app;
     final SharedPreferences prefs;
     static String identity(Item i){return i.hash==null?i.key:i.hash;}
@@ -29,10 +30,10 @@ final class Curator {
     }
     String search(Item item) {
         Group event=byEvent.get(item.key);
-        return names.getOrDefault(item.key,"")+" "+(event==null?"":event.title);
+        return names.getOrDefault(item.key,"")+" "+(event==null?"":prefs.getString(event.id,""));
     }
     Curator(Context app,SharedPreferences prefs,List<Item> all) {
-        this.app=app; this.prefs=prefs;
+        this.app=app; this.prefs=prefs; this.all=all;
         Set<String> unique=new HashSet<>();
         Map<String,Group> months=new LinkedHashMap<>(),years=new LinkedHashMap<>();
         Group anniversary=new Group("anniversary",app.getString(last_year));

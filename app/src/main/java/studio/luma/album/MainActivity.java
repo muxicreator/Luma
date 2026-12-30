@@ -23,7 +23,7 @@ import static studio.luma.album.R.string.*;
 public class MainActivity extends Screen {
     private final ExecutorService jobs=Executors.newSingleThreadExecutor();
     final ExecutorService images=Executors.newFixedThreadPool(3);
-    private final ExecutorService requests=Executors.newSingleThreadExecutor();
+    final ExecutorService requests=Executors.newSingleThreadExecutor();
     final LruCache<String,Bitmap> cache=new LruCache<>(24*1024*1024) {
         protected int sizeOf(String k,Bitmap b) { return b.getAllocationByteCount(); }
     };
@@ -34,17 +34,19 @@ public class MainActivity extends Screen {
     Playback playback;
     int momentTab;
     private TextView status;
-    private List<Item> items=new ArrayList<>();
-    private int page,filter,tab;
+    List<Item> items=new ArrayList<>();
+    int page,filter,tab;
+    final Assistant assistant=new Assistant(this);
+    Map<String,Integer> chatOrder=Collections.emptyMap();
     private volatile int generation;
-    private volatile boolean paused,stop,active;
+    volatile boolean paused,stop,active;
     boolean indexing,retryIndex,remote,partial,ready,checking,badHash;
     private String remoteProgress="",keyword="",progress="";
-    private String selection;
+    String selection;
     private Predicate<Item> match;
     private Gallery adapter;
     AlertDialog preview;
-    private Vision vision;
+    Vision vision;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -141,7 +143,7 @@ public class MainActivity extends Screen {
         partial=!(photos&&movies);
         if (preview!=null) { preview.dismiss(); preview=null; }
         if (!photos && !movies && !selected) {
-            items.clear(); cache.evictAll(); ready=false; welcome(); return;
+            items.clear(); assistant.invalidate(); cache.evictAll(); ready=false; welcome(); return;
         }
         if (!ready || partial) {
             root.removeAllViews();
@@ -269,7 +271,7 @@ public class MainActivity extends Screen {
         }
         LinearLayout heading=box(false);
         add(top,heading,0,WRAP,1);
-        TextView h=text(selection!=null?selection:s(new int[]{title,albums,tidy,moments}[page]),selection==null?28:23,INK,true);
+        TextView h=text(selection!=null?selection:s(new int[]{title,albums,tidy,moments,assistant_name}[page]),selection==null?28:23,INK,true);
         h.setSingleLine(); h.setEllipsize(TextUtils.TruncateAt.END);
         heading.addView(h);
         if (page==0 && selection==null) {
@@ -312,21 +314,22 @@ public class MainActivity extends Screen {
         LinearLayout nav=box(true);
         nav.setBackgroundColor(WHITE);
         add(root,nav,BOTH,68,0);
-        for(int pos:new int[]{0,1,3,2}) {
+        for(int pos:new int[]{0,1,3,4,2}) {
             final int which=pos;
             boolean on=page==pos;
             LinearLayout entry=box(false);
             entry.setGravity(Gravity.CENTER);
-            View icon=symbol(pos==3?5:pos,on?GREEN:MUTED);
+            View icon=symbol(pos>=3?pos+2:pos,on?GREEN:MUTED);
             if(on) shape(icon,MINT,18);
             add(entry,icon,62,33,0);
-            add(entry,text(s(new int[]{gallery,albums,tidy,moments}[pos]),12,on?GREEN:MUTED,on),WRAP,WRAP,0);
+            add(entry,text(s(new int[]{gallery,albums,tidy,moments,assistant_tab}[pos]),12,on?GREEN:MUTED,on),WRAP,WRAP,0);
             add(nav,entry,0,BOTH,1);
             entry.setOnClickListener(v->go(which));
         }
         if(page==0 || selection!=null) gallery();
         else if(page==1) albums();
         else if(page==3) new Moments(this).show();
+        else if(page==4) {assistant.refresh();assistant.show();}
         else organize();
     }
     private void menu(View anchor) {
@@ -416,7 +419,8 @@ public class MainActivity extends Screen {
                 }
                 shown.add(i);
             }
-            if(s(big).equals(selection)) shown.sort(Comparator.comparingLong((Item i)->i.bytes).reversed());
+            if(page==4) shown.sort(Comparator.comparingInt(i->chatOrder.getOrDefault(i.key,Integer.MAX_VALUE)));
+            else if(s(big).equals(selection)) shown.sort(Comparator.comparingLong((Item i)->i.bytes).reversed());
             hint.setVisibility(shown.isEmpty()?View.VISIBLE:View.GONE);
             notifyDataSetChanged();
         }
@@ -692,7 +696,7 @@ public class MainActivity extends Screen {
             }).show();
     }
 
-    private void configure() {
+    void configure() {
         LinearLayout form=box(false); pad(form,20,12);
         form.addView(text(s(connect),14,MUTED,false));
         EditText url=field(form,s(endpoint),prefs.getString("url",""));
