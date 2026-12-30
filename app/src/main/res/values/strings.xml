@@ -1,4 +1,5 @@
 <resources>
+    <string name="compare">查看分组</string>
     <string name="title">拾光</string>
     <string name="gallery">照片</string>
     <string name="albums">相簿</string>

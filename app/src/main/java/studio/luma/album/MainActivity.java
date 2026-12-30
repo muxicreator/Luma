@@ -101,11 +101,11 @@ public class MainActivity extends Screen {
         logo.setImageResource(R.drawable.mark);
         add(panel,logo,48,48,0);
         gap(panel,10);
-        panel.addView(text(s(app_name),17,GREEN,true));
+        add(panel,text(s(app_name),17,GREEN,true),WRAP,WRAP,0);
         gap(panel,20);
         add(panel,art(),BOTH,275,0);
         gap(panel,24);
-        panel.addView(text(s(welcome),29,INK,true));
+        add(panel,text(s(welcome),29,INK,true),WRAP,WRAP,0);
         TextView copy=text(s(intro),16,MUTED,false);
         copy.setLineSpacing(dp(6),1);
         copy.setGravity(Gravity.CENTER);
@@ -114,12 +114,12 @@ public class MainActivity extends Screen {
         gap(panel,15);
         add(panel,action(s(authorize),true,this::permission),BOTH,54,0);
         gap(panel,14);
-        panel.addView(text(s(access_tip),14,MUTED,false));
+        add(panel,text(s(access_tip),14,MUTED,false),WRAP,WRAP,0);
         if (prefs.getBoolean("asked",false)) {
             TextView link=text(s(settings),14,GREEN,true);
             pad(link,10,12);
             link.setOnClickListener(x->settings());
-            panel.addView(link);
+            add(panel,link,WRAP,WRAP,0);
         }
     }
     @Override public void onRequestPermissionsResult(int id,String[] permissions,int[] results) {
@@ -248,7 +248,7 @@ public class MainActivity extends Screen {
             View icon=symbol(pos,on?GREEN:MUTED);
             if(on) shape(icon,MINT,18);
             add(entry,icon,62,33,0);
-            entry.addView(text(s(new int[]{gallery,albums,tidy}[pos]),12,on?GREEN:MUTED,on));
+            add(entry,text(s(new int[]{gallery,albums,tidy}[pos]),12,on?GREEN:MUTED,on),WRAP,WRAP,0);
             add(nav,entry,0,BOTH,1);
             entry.setOnClickListener(v->go(which));
         }
@@ -389,7 +389,14 @@ public class MainActivity extends Screen {
                 Bitmap value=db.thumb(i,edge);
                 if(edge<=384) cache.put(id,value);
                 runOnUiThread(()->{ if(id.equals(v.getTag())) v.setImageBitmap(value); });
-            } catch(Exception ignored) {}
+            } catch(Exception ignored) {
+                runOnUiThread(()->{
+                    if (id.equals(v.getTag())) {
+                        v.setImageResource(android.R.drawable.ic_dialog_alert);
+                        v.setContentDescription(s(unavailable));
+                    }
+                });
+            }
         });
     }
     private void albums() {
@@ -493,7 +500,7 @@ public class MainActivity extends Screen {
                 add(line,v,51,51,0); gap(line,6);
             }
             add(line,new Space(this),0,1,1);
-            line.addView(action(s(review),false,()->duplicates(groups,copies)));
+            line.addView(action(s(compare),false,()->duplicates(groups,copies)));
             hero.addView(line);
         }
         title(panel,s(manage));
