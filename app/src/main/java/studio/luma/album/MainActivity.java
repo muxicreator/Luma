@@ -49,12 +49,14 @@ public class MainActivity extends Screen {
         prefs=getSharedPreferences("options",MODE_PRIVATE);
         root=box(false);
         setContentView(root);
-        getWindow().setDecorFitsSystemWindows(false);
-        root.setOnApplyWindowInsetsListener((v,in)->{
-            Insets safe=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
-            v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
-            return in;
-        });
+        if (Build.VERSION.SDK_INT>=30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            root.setOnApplyWindowInsetsListener((v,in)->{
+                Insets safe=in.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
+                v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+                return in;
+            });
+        }
         if (Build.VERSION.SDK_INT>=33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,this::back);
     }
     @Override protected void onResume() {
@@ -133,7 +135,7 @@ public class MainActivity extends Screen {
         boolean movies=allowed(old?READ_EXTERNAL_STORAGE:READ_MEDIA_VIDEO);
         boolean selected=Build.VERSION.SDK_INT>=34 && allowed(READ_MEDIA_VISUAL_USER_SELECTED);
         partial=!(photos&&movies);
-        if (preview!=null) preview.dismiss();
+        if (preview!=null) { preview.dismiss(); preview=null; }
         if (!photos && !movies && !selected) {
             items.clear(); cache.evictAll(); ready=false; welcome(); return;
         }
@@ -146,7 +148,7 @@ public class MainActivity extends Screen {
         jobs.execute(()->{
             try {
                 List<Item> list=db.read(photos||selected,movies||selected);
-                if (ticket!=generation) return;
+                if (!active || ticket!=generation) return;
                 runOnUiThread(()->{
                     if (ticket!=generation) return;
                     items=list; ready=true; checking=true; badHash=false;
@@ -177,14 +179,28 @@ public class MainActivity extends Screen {
             if (page==2 && selection==null && !remote) render();
         });
         int ok=0;
-        for(Item i:list) if (i.labels!=null) ok++;
+        Map<String,String> labelsByHash=new HashMap<>();
+        for(Item i:list) if (i.labels!=null) {
+            ok++;
+            if (i.hash!=null) labelsByHash.put(i.hash,i.labels);
+        }
         if(ok<list.size() && !paused) {
             try (ImageLabeler model=Library.model()) {
                 int n=0;
                 for(Item i:list) {
                     if (ticket!=generation || paused) break;
                     if (i.labels!=null) continue;
-                    try { db.classify(i,model); ok++; } catch(Exception ignored) {}
+                    try {
+                        String existing=labelsByHash.get(i.hash);
+                        if (existing!=null) {
+                            db.save(i,"labels",existing);
+                            i.labels=existing;
+                        } else {
+                            db.classify(i,model);
+                            if(i.hash!=null) labelsByHash.put(i.hash,i.labels);
+                        }
+                        ok++;
+                    } catch(Exception ignored) {}
                     if (n++%8==0) update(ticket,s(busy,ok,list.size()),false);
                 }
             } catch(Exception ignored) {}
@@ -459,7 +475,10 @@ public class MainActivity extends Screen {
         LinearLayout line=box(true);
         shape(line,WHITE,16); pad(line,16,15);
         add(line,text(s(label),16,INK,true),0,WRAP,1);
-        line.addView(text(extra+"   ›",15,GREEN,false));
+        TextView value=text(extra+"   ›",15,GREEN,false);
+        value.setMaxWidth(getResources().getDisplayMetrics().widthPixels/2);
+        value.setSingleLine(); value.setEllipsize(TextUtils.TruncateAt.END);
+        line.addView(value);
         line.setOnClickListener(x->run.run());
         panel.addView(line); gap(panel,8);
     }
@@ -544,7 +563,7 @@ public class MainActivity extends Screen {
         outer.addView(text(s(foldhelp),14,MUTED,false));
         AlertDialog d=new AlertDialog.Builder(this).setTitle(review).setView(outer).setNegativeButton(cancel,null)
             .setPositiveButton(fold,(a,b)->{
-                for(Item i:copies) {i.hidden=true; db.save(i,"hidden","1");}
+                db.hideCopies(copies);
                 render(); toast(s(folded,copies.size()));
             }).create();
         list.setOnItemClickListener((a,v,pos,id)->{
@@ -644,7 +663,10 @@ public class MainActivity extends Screen {
         if(remote) {toast(remoteProgress);return;}
         if(vision==null){configure();return;}
         List<Item> list=new ArrayList<>();
-        for(Item i:items) if(!i.hidden && i.caption.isEmpty()) list.add(i);
+        if(checking) {toast(s(dupcheck));return;}
+        Set<String> seen=new HashSet<>();
+        for(Item i:items) if(!i.hidden && i.hash!=null && !i.caption.isEmpty()) seen.add(i.hash);
+        for(Item i:items) if(!i.hidden && i.caption.isEmpty() && (i.hash==null || seen.add(i.hash))) list.add(i);
         if(list.isEmpty()){toast(s(no_pending));return;}
         int n=list.size();
         if(n<=10){confirm(list);return;}
@@ -697,4 +719,3 @@ public class MainActivity extends Screen {
         });
     }
 }
-
