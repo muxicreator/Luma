@@ -8,7 +8,6 @@
     <string name="intro">在手机上识别照片和视频，按内容归类，找出重复的文件。原件始终留在原处。</string>
     <string name="authorize">选择照片和视频</string>
     <string name="access">管理访问范围</string>
-    <string name="privacy">仅在启用外部模型并确认后发送预览图</string>
     <string name="empty">这里暂时没有照片或视频</string>
     <string name="error">暂时无法读取相册，请检查访问权限</string>
     <string name="loading">正在读取相册…</string>
@@ -48,7 +47,6 @@
     <string name="fold">收起副本</string>
     <string name="foldhelp">每组保留第一项，其余移入「已收起」。仅改变拾光中的显示，不释放手机空间。</string>
     <string name="no_dupes">暂未找到完全相同的文件</string>
-    <string name="group">第 %1$d 组  ·  %2$s / 项</string>
     <string name="groupcount">%1$d 项相同</string>
     <string name="manage">快速查看</string>
     <string name="big">视频 · 从大到小</string>
@@ -76,26 +74,18 @@
     <string name="result">已生成描述</string>
     <string name="unsorted">未分类</string>
     <string name="access_tip">本机处理，无需账号</string>
-    <string name="local">本机识别</string>
-    <string name="api_only">外部描述</string>
     <string name="pause">点按暂停</string>
     <string name="resume">继续本机识别</string>
     <string name="folded">已收起 %1$d 项</string>
     <string name="dupcheck">正在核对重复文件…</string>
     <string name="same">相同文件</string>
-    <string name="retry">重试</string>
     <string name="empty_topics">识别完成后，内容相簿将显示在这里</string>
     <string name="photo">照片</string>
     <string name="dismiss">关闭</string>
-    <string name="feature">图像识别</string>
     <string name="photo_info">%1$s  ·  %2$s</string>
     <string name="dup_fail">有文件未能校验，请刷新后重试</string>
     <string name="vid_note">视频仅分析抽样画面</string>
-    <string name="no_model">请先配置视觉模型</string>
-    <string name="by_size">共 %1$s</string>
-    <string name="archive_info">收起的内容可随时恢复，手机原件保持不变。</string>
     <string name="unfold">全部恢复</string>
     <string name="unfoldcheck">恢复显示全部已收起的项目？</string>
-    <string name="single_restore">恢复</string>
     <string name="scan">正在建立本机索引…</string>
 </resources>

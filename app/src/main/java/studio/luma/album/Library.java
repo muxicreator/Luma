@@ -55,14 +55,14 @@ final class Library extends SQLiteOpenHelper {
         v.put(column, value);
         db.update("items",v,"id=?",new String[]{i.key});
     }
-    void hideCopies(List<Item> copies) {
+    void setHidden(List<Item> copies,boolean hidden) {
         SQLiteDatabase db=getWritableDatabase();
         db.beginTransaction();
         try {
-            for (Item i : copies) save(i,"hidden","1");
+            for (Item i : copies) save(i,"hidden",hidden?"1":"0");
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
-        for (Item i : copies) i.hidden=true;
+        for (Item i : copies) i.hidden=hidden;
     }
     List<Item> read(boolean photos, boolean movies) {
         List<Item> list = new ArrayList<>();

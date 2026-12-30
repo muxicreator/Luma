@@ -201,7 +201,7 @@ public class MainActivity extends Screen {
                         }
                         ok++;
                     } catch(Exception ignored) {}
-                    if (n++%8==0) update(ticket,s(busy,ok,list.size()),false);
+                    if (n++%8==0) update(ticket,s(busy,ok,list.size())+"  ·  "+s(pause),false);
                 }
             } catch(Exception ignored) {}
         }
@@ -209,7 +209,7 @@ public class MainActivity extends Screen {
     }
     private void update(int ticket,String message,boolean finish) {
         runOnUiThread(()->{
-            if (ticket!=generation) return;
+            if (ticket!=generation || (paused && !finish)) return;
             progress=message; indexing=!finish; retryIndex=finish && items.stream().anyMatch(i->i.labels==null);
             if(!remote) status.setText(message);
             if(finish && !remote) {
@@ -237,6 +237,17 @@ public class MainActivity extends Screen {
             int videos=0;
             for(Item i:items) if(i.video) videos++;
             heading.addView(text(s(full,items.size()-videos,videos)+(partial?"  ·  "+s(R.string.partial):""),13,MUTED,false));
+        }
+        if (s(hidden).equals(selection) && items.stream().anyMatch(i->i.hidden)) {
+            top.addView(action(s(unfold),false,()->new AlertDialog.Builder(this)
+                .setMessage(unfoldcheck).setNegativeButton(cancel,null)
+                .setPositiveButton(unfold,(d,b)->{
+                    List<Item> archived=new ArrayList<>();
+                    for(Item i:items) if(i.hidden) archived.add(i);
+                    db.setHidden(archived,false);
+                    go(2);
+                }).show()));
+            gap(top,8);
         }
         View dots=symbol(4,INK);
         shape(dots,LIGHT,22);
@@ -376,7 +387,7 @@ public class MainActivity extends Screen {
                 cell.addView(tile,new FrameLayout.LayoutParams(BOTH,BOTH));
                 TextView badge=text("",11,WHITE,true);
                 shape(badge,0x930a201c,5); pad(badge,5,2);
-                FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(WRAP,WRAP,Gravity.RIGHT|Gravity.BOTTOM);
+                FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(WRAP,WRAP,Gravity.END|Gravity.BOTTOM);
                 lp.setMargins(0,0,dp(5),dp(5)); cell.addView(badge,lp);
             }
             cell.setLayoutParams(new AbsListView.LayoutParams(BOTH,((GridView)parent).getColumnWidth()));
@@ -454,7 +465,7 @@ public class MainActivity extends Screen {
                 String key=keys.get(n);
                 List<Item> group=groups.get(key);
                 thumb((ImageView)cell.getChildAt(0),group.get(0),384);
-                ((TextView)cell.getChildAt(1)).setText(key+"  ·  "+group.size());
+                ((TextView)cell.getChildAt(1)).setText(s(photo_info,key,group.size()));
                 return cell;
             }
         });
@@ -563,7 +574,7 @@ public class MainActivity extends Screen {
         outer.addView(text(s(foldhelp),14,MUTED,false));
         AlertDialog d=new AlertDialog.Builder(this).setTitle(review).setView(outer).setNegativeButton(cancel,null)
             .setPositiveButton(fold,(a,b)->{
-                db.hideCopies(copies);
+                db.setHidden(copies,true);
                 render(); toast(s(folded,copies.size()));
             }).create();
         list.setOnItemClickListener((a,v,pos,id)->{
