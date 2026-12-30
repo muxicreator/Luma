@@ -201,7 +201,7 @@ final class OrbitAssistant {
                 ImageView tile=reuse==null?picture(item,8,384):(ImageView)reuse;
                 if(reuse!=null)a.thumb(tile,item,384);
                 tile.setContentDescription(item.name);
-                tile.setLayoutParams(new AbsListView.LayoutParams(BOTH,grid.getColumnWidth()));
+                a.square(tile,grid);
                 return tile;
             }
         });
@@ -401,7 +401,7 @@ final class OrbitAssistant {
                 a.gap(actions,12);
             }
             LinearLayout row=a.box(true);
-            action(row,R.drawable.ic_new_album,create_album,()->album(r));
+            action(row,R.drawable.ic_new_album,create_album,()->album(r.result));
             action(row,R.drawable.ic_sliders,filter_more,this::filter);
             action(row,R.drawable.ic_share,share_set,()->share(r.result));
             actions.addView(row);
@@ -451,7 +451,7 @@ final class OrbitAssistant {
         a.add(bar,button,0,48,label==share_set?.75f:1);
         a.click(button,run);
     }
-    private void album(Request r) {
+    void album(List<Item> items) {
         LinearLayout form=a.box(false);a.pad(form,20,4);
         EditText name=a.field(form,a.s(album_title),"");
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle(create_album).setView(form)
@@ -460,7 +460,7 @@ final class OrbitAssistant {
             String tag=name.getText().toString().trim().replaceAll("\\s+","_");
             if(tag.isEmpty() || tag.length()>40){name.setError(a.s(album_invalid));return;}
             dialog.dismiss();
-            chat.createAlbum(r,tag);
+            chat.createAlbum(items,tag);
         });
     }
     private void filter() {
@@ -476,7 +476,7 @@ final class OrbitAssistant {
             }
         }).show();
     }
-    private void share(List<Item> items) {
+    void share(List<Item> items) {
         ArrayList<android.net.Uri> streams=new ArrayList<>();
         boolean photos=false,videos=false;
         for(Item i:items) {

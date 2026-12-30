@@ -575,12 +575,46 @@ public class MainActivity extends Screen {
         add(body,photoGrid,BOTH,0,1);
         adapter=new Gallery(hint);
         photoGrid.setAdapter(adapter);
+        if(adapter.multi)adapter.selectionBar();
         photoGrid.setOnItemClickListener((a,v,pos,id)->detail(adapter.getItem(pos),(ImageView)((FrameLayout)v).getChildAt(0)));
     }
     private final class Gallery extends BaseAdapter {
         final List<Item> shown=new ArrayList<>();
+        final boolean multi=orbit && page==4;
+        final Set<Item> selected=new LinkedHashSet<>();
+        TextView toggle,counter;
+        View albumButton,shareButton;
         final TextView hint;
         Gallery(TextView h){hint=h;refresh();}
+        void selectionBar() {
+            LinearLayout bar=box(true);
+            pad(bar,16,8);
+            toggle=text(s(select_all),15,accent,false);
+            click(toggle,()->{
+                if(selected.size()==shown.size())selected.clear();
+                else selected.addAll(shown);
+                updateSelection();
+                notifyDataSetChanged();
+            });
+            add(bar,toggle,70,48,0);
+            counter=text("",14,muted,false);
+            counter.setGravity(Gravity.CENTER);
+            add(bar,counter,0,48,1);
+            albumButton=button(R.drawable.ic_new_album,create_album,ice,()->assistant.orbit.album(new ArrayList<>(selected)));
+            shareButton=button(R.drawable.ic_share,share_set,ice,()->assistant.orbit.share(new ArrayList<>(selected)));
+            add(bar,albumButton,48,48,0);
+            add(bar,shareButton,48,48,0);
+            body.addView(bar);
+            updateSelection();
+        }
+        void updateSelection() {
+            toggle.setText(!selected.isEmpty() && selected.size()==shown.size()?clear_selection:select_all);
+            counter.setText(s(pick_count,selected.size()));
+            for(View button:new View[]{albumButton,shareButton}) {
+                button.setEnabled(!selected.isEmpty());
+                button.setAlpha(selected.isEmpty()?.35f:1f);
+            }
+        }
         void refresh() {
             shown.clear();
             String[] words=keyword.toLowerCase(Locale.ROOT).trim().split("\\s+");
@@ -597,6 +631,10 @@ public class MainActivity extends Screen {
             if(page==4) shown.sort(Comparator.comparingInt(i->chatOrder.getOrDefault(i.key,Integer.MAX_VALUE)));
             else if(s(big).equals(selection)) shown.sort(Comparator.comparingLong((Item i)->i.bytes).reversed());
             hint.setVisibility(shown.isEmpty()?View.VISIBLE:View.GONE);
+            if(multi && toggle!=null) {
+                selected.retainAll(new HashSet<>(shown));
+                updateSelection();
+            }
             notifyDataSetChanged();
         }
         public int getCount(){return shown.size();}
@@ -614,8 +652,16 @@ public class MainActivity extends Screen {
                 shape(badge,0xa0212022,5); pad(badge,5,2);
                 FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(WRAP,WRAP,Gravity.END|Gravity.BOTTOM);
                 lp.setMargins(0,0,dp(5),dp(5)); cell.addView(badge,lp);
+                if(multi) {
+                    CheckBox mark=new CheckBox(MainActivity.this);
+                    mark.setFocusable(false);
+                    mark.setButtonDrawable(null);
+                    mark.setBackgroundResource(R.drawable.select_photo);
+                    FrameLayout.LayoutParams corner=new FrameLayout.LayoutParams(dp(38),dp(38),Gravity.TOP|Gravity.END);
+                    cell.addView(mark,corner);
+                }
             }
-            cell.setLayoutParams(new AbsListView.LayoutParams(BOTH,((GridView)parent).getColumnWidth()));
+            square(cell,(GridView)parent);
             Item item=getItem(pos);
             ImageView tile=(ImageView)cell.getChildAt(0);
             tile.setContentDescription(item.name);
@@ -625,7 +671,27 @@ public class MainActivity extends Screen {
             if(s(big).equals(selection)) label=size(item.bytes);
             badge.setText(label);
             badge.setVisibility(label.isEmpty()?View.GONE:View.VISIBLE);
+            if(multi) {
+                CheckBox mark=(CheckBox)cell.getChildAt(2);
+                mark.setOnCheckedChangeListener(null);
+                mark.setContentDescription(s(choose_photo,item.name));
+                mark.setChecked(selected.contains(item));
+                mark.setOnCheckedChangeListener((v,on)->{
+                    if(on)selected.add(item);else selected.remove(item);
+                    updateSelection();
+                });
+            }
             return cell;
+        }
+    }
+    void square(View tile,GridView parent) {
+        // GridView stores attachment flags in its layout params during measurement.
+        int edge=parent.getColumnWidth();
+        ViewGroup.LayoutParams params=tile.getLayoutParams();
+        if(params==null)tile.setLayoutParams(new AbsListView.LayoutParams(BOTH,edge));
+        else if(params.height!=edge) {
+            params.height=edge;
+            tile.setLayoutParams(params);
         }
     }
     private String size(long bytes) {return Formatter.formatShortFileSize(this,bytes);}
@@ -646,6 +712,7 @@ public class MainActivity extends Screen {
                 runOnUiThread(()->{
                     if(!id.equals(v.getTag()))return;
                     v.setImageBitmap(value);
+                    if(!v.isAttachedToWindow())return;
                     v.setAlpha(0f);
                     v.animate().alpha(1).setDuration(155).setInterpolator(EASE).start();
                 });

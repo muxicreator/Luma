@@ -234,12 +234,14 @@ final class Assistant {
         else a.render();
     }
     private String label(Request r) {return r.action==op_tag?a.s(tag_action,r.tag):a.s(r.action);}
-    void createAlbum(Request source,String name) {
-        if(request!=source || source.result.isEmpty())return;
-        Request album=new Request(a,a.curator,name,source.result,false);
+    void createAlbum(List<Item> items,String name) {
+        if(request==null || items.isEmpty() || !new HashSet<>(request.result).containsAll(items)){
+            a.toast(a.s(review_stale));return;
+        }
+        Request album=new Request(a,a.curator,name,items,false);
         album.action=op_tag;
         album.tag=name;
-        confirm(album,source);
+        confirm(album,request);
     }
     void confirm(Request r) {confirm(r,r);}
     private void confirm(Request r,Request source) {
@@ -256,8 +258,13 @@ final class Assistant {
                 write(r.result,after);
                 history.set(history.size()-1,r!=source?a.s(album_ok,r.tag):a.s(ack,before.size()));
                 request=a.orbit && r.action!=hide?new Request(a,a.curator,source.raw,r.result,false):null;
-                if(r.action==hide)last.clear();
-                a.render();
+                if(r.action==hide || r!=source)last.clear();
+                if(r!=source)for(Item item:r.result)last.add(item.key);
+                if(a.selection!=null && r!=source) {
+                    a.curator=new Curator(a,a.prefs,a.items);
+                    a.go(4);
+                }
+                else a.render();
             }).show();
     }
     private String value(Item i){
