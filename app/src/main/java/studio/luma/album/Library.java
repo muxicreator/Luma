@@ -120,18 +120,27 @@ final class Library extends SQLiteOpenHelper {
     }
 
     Bitmap thumb(Item item, int edge) throws IOException {
-        if(!item.video && edge>=640) {
-            try {
-                return ImageDecoder.decodeBitmap(ImageDecoder.createSource(app.getContentResolver(),item.uri),
-                    (decoder,info,source)->{
-                        Size s=info.getSize();
-                        double scale=Math.min(1.0,(double)edge/Math.max(s.getWidth(),s.getHeight()));
-                        decoder.setTargetSize(Math.max(1,(int)(scale*s.getWidth())),Math.max(1,(int)(scale*s.getHeight())));
-                        decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
-                    });
-            } catch(IOException | RuntimeException ignored) {}
+        ContentResolver resolver=app.getContentResolver();
+        Size size=new Size(edge,edge);
+        if(item.video)return resolver.loadThumbnail(item.uri,size,null);
+        if(edge<640) {
+            try {return resolver.loadThumbnail(item.uri,size,null);}
+            catch(IOException | RuntimeException ignored) {
+                // The provider's cached thumbnail can fail even for a readable original.
+            }
         }
-        return app.getContentResolver().loadThumbnail(item.uri,new Size(edge,edge),null);
+        try {
+            return ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver,item.uri),
+                (decoder,info,source)->{
+                    Size s=info.getSize();
+                    double scale=Math.min(1.0,(double)edge/Math.max(s.getWidth(),s.getHeight()));
+                    decoder.setTargetSize(Math.max(1,(int)(scale*s.getWidth())),Math.max(1,(int)(scale*s.getHeight())));
+                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                });
+        } catch(IOException | RuntimeException error) {
+            if(edge<640)throw error;
+            return resolver.loadThumbnail(item.uri,size,null);
+        }
     }
 
     List<Bitmap> frames(Item item, int edge) throws Exception {
