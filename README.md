@@ -1,10 +1,10 @@
 # Luma · 拾光相册
 
-**[下载安卓安装包 · Download APK](https://github.com/muxicreator/Luma/releases/download/v0.2.0/Luma-0.2.0-release.apk)** · Android 10+ · 78.8 MiB · [Release notes](https://github.com/muxicreator/Luma/releases/latest)
+**[下载安卓安装包 · Download APK](https://luma.muxicreator.cn/Luma.apk)** · Android 10+ · 79.0 MiB · [Release details and SHA-256](https://luma.muxicreator.cn/latest.json)
 
 Luma is a local-first Android gallery with a Simplified Chinese interface. It groups photos by people and events, picks highlights from bursts and plays short recaps with photos and video clips. A conversational assistant can find items, add tags and undo its most recent edit.
 
-**Android 10+** · **Version 0.2.0** · [Build from source](#build) · [Run the checks](#version-020-verification) · [Apache-2.0](LICENSE)
+**Android 10+** · **Version 0.3.0** · [Build from source](#build) · [Run the checks](#verification) · [Apache-2.0](LICENSE)
 
 The gallery reads files in place. It never renames, moves or deletes originals. Classification, face grouping, duplicate checks and common Chinese commands work without a server, account or API key. External captioning and query rewriting are optional.
 
@@ -12,7 +12,13 @@ The gallery reads files in place. It never renames, moves or deletes originals. 
 
 Download the APK above and open it on your Android device. Choose the photos and videos the app may read. Keep the app open during the first scan. Unfinished work resumes on the next launch.
 
-The v0.2.0 release disables debugging and retains the signing certificate of the earlier test builds for in-place upgrades. If you [build from source](#build), use the same signing key for future updates to your own installation.
+### Updates
+
+If you have 0.2.0 or earlier, open the [signed 0.3.0 installer](https://luma.muxicreator.cn/releases/Luma-0.3.0-release.apk) once and choose Update. Keep the existing installation to preserve the gallery index and settings.
+
+Starting with 0.3.0, opening the app checks for updates at most once per 24 hours. You can also check from the welcome screen, the gallery overflow menu or the Orbit profile menu. Manual checks include skipped versions. A failed background check stays silent. Checks fetch a public JSON file over HTTPS without sending media or gallery data.
+
+Choose Download to fetch a newer version. The app checks its size, SHA-256, package ID, version and signing certificate before you can start the Android installer. Android may ask you to allow installation from this source. Return to the app after granting permission and confirm the update in Android. Self-built copies require the same signing key across versions. See the [publisher guide](deploy/README.md) for release operations.
 
 ### Moments
 
@@ -63,7 +69,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 The build writes app/build/outputs/apk/debug/app-debug.apk. A debug signature is intended for personal testing. Keep the same signing identity when updating an existing installation.
 
-## Version 0.2.0 verification
+## Verification
 
 The instrumentation runner uses a separate test preference file and synthetic records. It never scans the user's library. Run it on an isolated emulator with Android SDK platform tools on PATH.
 
@@ -73,6 +79,10 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell am instrument -w studio.luma.album.test/studio.luma.album.GalleryChecks
 ```
+
+Version 0.3.0 passed 32 assertions on an Android 16 x86_64 emulator. The original 0.2.0 APK upgraded in place. A separate lower-version test build with the updater discovered, downloaded and installed 0.3.0 from the public feed. Its installed APK matched the published SHA-256.
+
+### Version 0.2.0 verification
 
 All 17 assertions passed on Android 16 x86_64. Separate interactive checks covered upgrade from 0.1.0, 2,000 MediaStore items with repeated fixtures, two people in four photos including a joint portrait, persistent name search, changing the burst winner, adding tags, undoing favorites and playing a six-item photo and video recap. A mock service received one text query without media or previous chat. No user media, physical phone or production endpoint was involved. The standalone lint CLI reported zero errors and 16 warnings covering draw allocations, regex punctuation and build tools.
 
