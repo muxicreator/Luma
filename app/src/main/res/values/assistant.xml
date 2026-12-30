@@ -78,7 +78,7 @@
     <string name="pending_tag">请用「」括起要添加的标签，例如「旅行」。</string>
     <string name="op_show">查看</string>
     <string name="op_tag">添加标签</string>
-    <string name="assistant_name">Lumina助手</string>
+    <string name="assistant_name">Lumina 助手</string>
     <string name="confirm_header">即将%1$s</string>
     <string name="cmd_filler">怎么样|是否|这组|请问</string>
 </resources>

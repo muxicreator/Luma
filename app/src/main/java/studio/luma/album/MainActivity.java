@@ -129,9 +129,9 @@ public class MainActivity extends Screen {
         add(brand,button(R.drawable.ic_sliders,appearance,muted,this::appearance),48,48,0);
         panel.addView(brand);
         add(panel,new Space(this),1,0,1);
-        add(panel,art(),BOTH,292,0);
+        add(panel,art(),BOTH,154,0);
         add(panel,new Space(this),1,0,.45f);
-        add(panel,text(s(welcome),30,ink,true),WRAP,WRAP,0);
+        add(panel,text(s(welcome),27,ink,true),WRAP,WRAP,0);
         TextView copy=text(s(intro),15,muted,false);
         copy.setLineSpacing(dp(5),1);
         copy.setGravity(Gravity.CENTER);
@@ -481,8 +481,7 @@ public class MainActivity extends Screen {
         photoGrid=new GridView(this);
         photoGrid.setNumColumns(GridView.AUTO_FIT);
         photoGrid.setColumnWidth(dp(94));
-        photoGrid.setVerticalSpacing(dp(5)); photoGrid.setHorizontalSpacing(dp(5));
-        pad(photoGrid,12,0);
+        photoGrid.setVerticalSpacing(dp(2)); photoGrid.setHorizontalSpacing(dp(2));
         photoGrid.setVerticalScrollBarEnabled(false);
         photoGrid.setDrawSelectorOnTop(true);
         add(body,photoGrid,BOTH,0,1);
@@ -520,20 +519,7 @@ public class MainActivity extends Screen {
         public View getView(int pos,View reuse,ViewGroup parent) {
             FrameLayout cell=(FrameLayout)reuse;
             if(cell==null) {
-                cell=new FrameLayout(MainActivity.this) {
-                    final Path clip=new Path();
-                    @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) {
-                        super.onSizeChanged(w,h,oldW,oldH);
-                        clip.reset();
-                        clip.addRoundRect(0,0,w,h,dp(10),dp(10),Path.Direction.CW);
-                    }
-                    @Override protected void dispatchDraw(Canvas canvas) {
-                        int save=canvas.save();
-                        canvas.clipPath(clip);
-                        super.dispatchDraw(canvas);
-                        canvas.restoreToCount(save);
-                    }
-                };
+                cell=new FrameLayout(MainActivity.this);
                 ImageView tile=new ImageView(MainActivity.this);
                 tile.setBackgroundColor(wash);
                 tile.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -616,9 +602,9 @@ public class MainActivity extends Screen {
         GridView grid=new GridView(this);
         grid.setNumColumns(GridView.AUTO_FIT);
         grid.setColumnWidth(dp(136));
-        grid.setHorizontalSpacing(dp(14)); grid.setVerticalSpacing(dp(14));
+        grid.setHorizontalSpacing(dp(8)); grid.setVerticalSpacing(dp(8));
         grid.setVerticalScrollBarEnabled(false);
-        pad(grid,16,2);
+        pad(grid,10,2);
         add(body,grid,BOTH,0,1);
         Map<String,Item> covers=new HashMap<>();
         Set<String> used=new HashSet<>();
@@ -638,7 +624,7 @@ public class MainActivity extends Screen {
                     cell=box(false);
                     ImageView tile=new ImageView(MainActivity.this);
                     tile.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                    shape(tile,wash,17);
+                    shape(tile,wash,6);
                     add(cell,tile,BOTH,140,0);
                     LinearLayout footer=box(true);
                     pad(footer,3,7);
@@ -673,14 +659,21 @@ public class MainActivity extends Screen {
 
     private void row(LinearLayout panel,int label,String extra,Runnable run) {
         LinearLayout line=box(true);
-        shape(line,surface,16); pad(line,16,15);
-        add(line,text(s(label),16,ink,true),0,WRAP,1);
-        TextView value=text(extra+"   ›",15,accent,false);
+        pad(line,0,14);
+        int image=label==screens?R.drawable.ic_screen:label==big?R.drawable.ic_video:
+            label==hidden?R.drawable.ic_hidden:label==configure?R.drawable.ic_sliders:
+            label==batch?R.drawable.ic_spark:label==result?R.drawable.ic_photos:R.drawable.ic_albums;
+        add(line,icon(image,label==batch?ice:ink,21),21,21,0);
+        gap(line,12);
+        add(line,text(s(label),16,ink,false),0,WRAP,1);
+        TextView value=text(extra,14,muted,false);
         value.setMaxWidth(getResources().getDisplayMetrics().widthPixels/2);
         value.setSingleLine(); value.setEllipsize(TextUtils.TruncateAt.END);
         line.addView(value);
-        line.setOnClickListener(x->run.run());
-        panel.addView(line); gap(panel,8);
+        gap(line,8);
+        add(line,icon(R.drawable.ic_next,muted,16),16,16,0);
+        click(line,run);
+        panel.addView(line);
     }
 
     private void organize() {
@@ -705,29 +698,29 @@ public class MainActivity extends Screen {
             bytes+=g.get(0).bytes*(g.size()-1);
         }
         LinearLayout hero=box(false);
-        shape(hero,0xff114e45,24);
-        pad(hero,20,20); panel.addView(hero);
-        hero.addView(text(s(review),21,WHITE,true)); gap(hero,7);
-        hero.addView(text(checking?s(dupcheck):groups.isEmpty()?s(badHash?dup_fail:no_dupes):s(dupinfo,groups.size(),size(bytes)),15,WHITE,false));
+        pad(hero,0,10);
+        panel.addView(hero);
+        hero.addView(text(s(review),18,ink,true)); gap(hero,7);
+        hero.addView(text(checking?s(dupcheck):groups.isEmpty()?s(badHash?dup_fail:no_dupes):s(dupinfo,groups.size(),size(bytes)),14,muted,false));
         if(!checking && !groups.isEmpty()) {
             gap(hero,15);
             LinearLayout line=box(true);
-            for(int j=0;j<Math.min(3,groups.size());j++) {
+            for(int j=0;j<Math.min(2,groups.size());j++) {
                 ImageView v=new ImageView(this);
                 shape(v,tint,10); v.setScaleType(ImageView.ScaleType.CENTER_CROP);
                 thumb(v,groups.get(j).get(0),384);
                 add(line,v,51,51,0); gap(line,6);
             }
             add(line,new Space(this),0,1,1);
-            line.addView(action(s(compare),false,()->duplicates(groups,copies)));
+            line.addView(action(s(compare),true,()->duplicates(groups,copies)));
             hero.addView(line);
         }
         title(panel,s(manage));
+        row(panel,similar,s(count,curator.bursts.size()),()->{momentTab=3;go(3);});
         row(panel,screens,s(count,shots),()->select(s(screens),i->!i.hidden && i.screenshot));
         row(panel,big,size(videoSize),()->select(s(big),i->!i.hidden && i.video));
         row(panel,hidden,s(count,archived),()->select(s(hidden),i->i.hidden));
         title(panel,s(ai));
-        panel.addView(text(s(aihint),14,muted,false)); gap(panel,12);
         row(panel,configure,prefs.getString("model",""),this::configure);
         row(panel,batch,"",this::batch);
         row(panel,result,s(count,captions),()->select(s(result),i->!i.hidden && !i.caption.isEmpty()));

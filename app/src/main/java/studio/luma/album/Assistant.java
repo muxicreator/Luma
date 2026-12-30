@@ -43,13 +43,38 @@ final class Assistant {
         a.add(a.body,scroll,BOTH,0,1);
         stream=a.box(false); a.pad(stream,16,8); scroll.addView(stream);
         if(history.isEmpty()) {
-            TextView intro=a.text(a.s(ask),24,a.ink,true); a.pad(intro,4,8); stream.addView(intro);
-            TextView hint=a.text(a.s(local_chat),14,a.muted,false); a.pad(hint,4,6);stream.addView(hint);
-            a.gap(stream,16);
-            for(int res:new int[]{example1,example2,example3,example4}) {
-                TextView example=a.action(a.s(res),false,()->send(a.s(res),false));
-                a.shape(example,a.surface,16); example.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-                stream.addView(example); a.gap(stream,10);
+            List<Item> samples=a.items.stream().filter(i->!i.hidden && !i.screenshot)
+                .limit(5).collect(java.util.stream.Collectors.toList());
+            if(!samples.isEmpty()) {
+                LinearLayout film=a.box(true);
+                for(Item item:samples) {
+                    if(film.getChildCount()>0)a.gap(film,2);
+                    ImageView tile=new ImageView(a);
+                    tile.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    a.thumb(tile,item,384);
+                    tile.setContentDescription(item.name);
+                    a.click(tile,()->a.detail(item,tile));
+                    a.add(film,tile,0,91,1);
+                }
+                stream.addView(film);
+            }
+            a.gap(stream,20);
+            TextView intro=a.text(a.s(ask),23,a.ink,true);
+            a.pad(intro,3,6);
+            stream.addView(intro);
+            a.gap(stream,12);
+            int[] examples={example1,example2,example3,example4};
+            int[] icons={R.drawable.ic_search,R.drawable.ic_video,R.drawable.ic_spark,R.drawable.ic_time};
+            for(int j=0;j<examples.length;j++) {
+                int res=examples[j];
+                LinearLayout example=a.box(true);
+                a.pad(example,5,12);
+                a.add(example,a.icon(icons[j],j==2?a.ice:a.muted,21),21,21,0);
+                a.gap(example,12);
+                a.add(example,a.text(a.s(res),15,a.ink,false),0,WRAP,1);
+                a.add(example,a.icon(R.drawable.ic_arrow,a.muted,18),18,18,0);
+                a.click(example,()->send(a.s(res),false));
+                stream.addView(example);
             }
         } else {
             for(int j=0;j<history.size();j++) {
@@ -74,10 +99,10 @@ final class Assistant {
         chip(tools,external_chat,()->external());
         if(!history.isEmpty()) chip(tools,new_chat,()->{invalidate();a.render();});
         a.body.addView(tray);
-        LinearLayout bar=a.box(true);a.pad(bar,14,4);
+        LinearLayout bar=a.box(true);a.pad(bar,14,10);
         input=new EditText(a);
         input.setSingleLine();input.setHint(ask_hint);input.setHintTextColor(a.muted);
-        input.setTextColor(a.ink);input.setTextSize(15);a.shape(input,a.surface,18);a.pad(input,12,8);
+        input.setTextColor(a.ink);input.setTextSize(15);a.shape(input,a.wash,24);a.pad(input,16,8);
         input.setImeOptions(EditorInfo.IME_ACTION_SEND);
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(240)});
         input.setOnEditorActionListener((v,id,e)->{
@@ -86,7 +111,9 @@ final class Assistant {
             }return false;
         });
         a.add(bar,input,0,48,1);a.gap(bar,8);
-        bar.addView(a.action(a.s(submit),true,()->send(input.getText().toString(),false)));
+        ImageView send=a.button(R.drawable.ic_send,submit,a.onAccent,()->send(input.getText().toString(),false));
+        a.shape(send,a.accent,24);
+        a.add(bar,send,48,48,0);
         a.body.addView(bar);
     }
     private void chip(LinearLayout tray,int label,Runnable action){
@@ -100,9 +127,11 @@ final class Assistant {
         for(int k=0;k<Math.min(4,r.result.size());k++){
             Item i=r.result.get(k);
             ImageView v=new ImageView(a);v.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            a.shape(v,a.wash,10);a.thumb(v,i,384);
-            v.setOnClickListener(x->a.detail(i));
-            a.add(row,v,72,72,0);a.gap(row,5);
+            a.thumb(v,i,384);
+            v.setContentDescription(i.name);
+            a.click(v,()->a.detail(i,v));
+            if(k>0)a.gap(row,2);
+            a.add(row,v,0,110,1);
         }
         stream.addView(row);a.gap(stream,8);
         LinearLayout actions=a.box(true);

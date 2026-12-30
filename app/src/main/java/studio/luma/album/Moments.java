@@ -15,6 +15,7 @@ final class Moments {
     final MainActivity a;
     final Curator c;
     final int mode;
+    final Map<Group,Item> covers=new IdentityHashMap<>();
     Moments(MainActivity activity) {a=activity;c=a.curator;mode=a.momentTab;}
     void show() {
         a.tabs(a.body,new int[]{highlights,portraits,events,bursts},mode,n->{
@@ -27,8 +28,17 @@ final class Moments {
     }
     private void groups() {
         List<Group> groups=mode==0?c.stories:mode==1?c.people:mode==2?c.events:c.bursts;
+        if(mode==0) {
+            Set<String> used=new HashSet<>();
+            for(Group group:groups) {
+                Item cover=Collections.max(group.items,Comparator.comparingInt(i->Curator.rank(i)
+                    +(c.places.containsKey(i.key)?20:0)-(used.contains(Curator.identity(i))?200:0)));
+                covers.put(group,cover);
+                used.add(Curator.identity(cover));
+            }
+        }
         ListView list=new ListView(a);
-        a.pad(list,16,2); list.setDivider(null); list.setDividerHeight(a.dp(12));
+        a.pad(list,mode==0?0:12,2); list.setDivider(null); list.setDividerHeight(a.dp(mode==0?3:8));
         list.setVerticalScrollBarEnabled(false);
         if(groups.isEmpty() || mode==1 || mode==3) {
             int msg=groups.isEmpty()?(a.indexing?working:new int[]{empty_story,empty_people,empty_event,empty_burst}[mode]):
@@ -56,8 +66,8 @@ final class Moments {
     private View story(Group g) {
         FrameLayout panel=new FrameLayout(a);
         panel.setLayoutParams(new AbsListView.LayoutParams(BOTH,a.dp(230)));
-        a.shape(panel,a.wash,21);
-        Item cover=Collections.max(g.items,Comparator.comparingInt(Curator::rank));
+        panel.setBackgroundColor(a.wash);
+        Item cover=covers.get(g);
         ImageView photo=new ImageView(a);
         photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
         a.thumb(photo,cover,800);
@@ -65,7 +75,7 @@ final class Moments {
         View shade=new View(a);
         shade.setBackground(new android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0,0x18000000,0xc8000000}));
+            new int[]{0,0,0xad000000}));
         panel.addView(shade,new FrameLayout.LayoutParams(BOTH,BOTH));
         LinearLayout footer=a.box(true);
         a.pad(footer,18,17);
@@ -87,7 +97,7 @@ final class Moments {
     }
     private View line(Group g) {
         LinearLayout card=a.box(false);
-        a.shape(card,a.surface,17); a.pad(card,12,12);
+        a.pad(card,6,8);
         LinearLayout line=a.box(true);
         Item i=g.items.get(0);
         ImageView tile=mode==1?portrait(g):image(i,12);
@@ -112,7 +122,7 @@ final class Moments {
                 Item shot=g.items.get(n);
                 ImageView pic=image(shot,9);
                 a.add(strip,pic,68,68,0); a.gap(strip,5);
-                pic.setOnClickListener(v->a.detail(shot));
+                pic.setOnClickListener(v->a.detail(shot,pic));
             }
             h.addView(strip);card.addView(h);
         }
