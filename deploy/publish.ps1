@@ -2,11 +2,18 @@
 param(
     [Parameter(Mandatory)][string]$Apk,
     [string]$Notes = '',
+    [string]$NotesFile,
     [string]$Server = 'novelforge-beijing',
+    [switch]$PrepareOnly,
     [switch]$DryRun
 )
 
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+if ($NotesFile) {
+    if ($Notes) { throw 'Specify notes or a notes file, not both' }
+    $Notes = [IO.File]::ReadAllText((Get-Item -LiteralPath $NotesFile).FullName).Trim()
+}
 $tools = Join-Path $env:ANDROID_HOME 'build-tools\36.0.0'
 $artifact = Get-Item -LiteralPath $Apk
 if ($artifact.Length -gt 512MB -or $Notes.Length -gt 3000) { throw 'Feed limits exceeded' }
@@ -28,6 +35,7 @@ $manifest = [ordered]@{
     notes = $Notes.Trim()
 }
 $json = $manifest | ConvertTo-Json
+if ([Text.Encoding]::UTF8.GetByteCount($json) -gt 32768) { throw 'Feed JSON exceeds 32 KiB' }
 $json
 if ($DryRun) { return }
 
@@ -43,7 +51,8 @@ try {
         if ($LASTEXITCODE) { throw 'Manifest upload failed' }
         scp @sshOptions $artifact.FullName "${Server}:$stage/Luma.apk"
         if ($LASTEXITCODE) { throw 'APK upload failed' }
-        Get-Content -LiteralPath "$PSScriptRoot/activate.py" -Raw | ssh @sshOptions $Server "python3 - $stage"
+        $mode = if ($PrepareOnly) { 'prepare' } else { 'publish' }
+        Get-Content -LiteralPath "$PSScriptRoot/activate.py" -Raw | ssh @sshOptions $Server "python3 - $stage $mode"
         if ($LASTEXITCODE) { throw 'Activation failed' }
     } finally {
         ssh @sshOptions $Server "if test -d $stage; then rm -f $stage/latest.json $stage/Luma.apk && rmdir $stage; fi"
